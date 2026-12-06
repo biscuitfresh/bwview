@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Visual explorer for TIBCO BusinessWorks 6 processes",
   "main": "./out/main/index.js",
-  "author": "blake",
+  "author": "Blake <blake@bwview.local>",
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
@@ -14,9 +14,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "samples": "node samples/generate.mjs",
-    "dist": "electron-vite build && electron-builder",
-    "dist:linux": "electron-vite build && electron-builder --linux",
-    "dist:win": "electron-vite build && electron-builder --win"
+    "dist": "electron-vite build && electron-builder --publish never",
+    "dist:linux": "electron-vite build && electron-builder --linux --publish never",
+    "dist:win": "electron-vite build && electron-builder --win --publish never",
+    "dist:mac": "electron-vite build && electron-builder --mac --publish never"
   },
   "build": {
     "appId": "dev.blake.bwview",

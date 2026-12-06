@@ -27,7 +27,7 @@ jobs:
           - os: windows-latest
             cmd: npm run dist:win
           - os: macos-latest
-            cmd: npx electron-vite build && npx electron-builder --mac
+            cmd: npm run dist:mac
 
     steps:
       - name: Checkout
