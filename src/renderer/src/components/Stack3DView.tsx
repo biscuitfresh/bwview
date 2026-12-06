@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpRight,
   Box,
   Compass,
+  Crosshair,
   Layers,
   Maximize2,
-  RotateCcw,
   Workflow
 } from 'lucide-react'
 import type { ProcessDef, ProcessEdge, ProcessNode } from '@shared/model'
@@ -18,7 +18,7 @@ import { CATEGORY_STYLE, EDGE_STYLE, GROUP_STYLE } from '../theme'
 interface LaidNode {
   id: string
   node: ProcessNode
-  x: number // absolute within plane
+  x: number
   y: number
   w: number
   h: number
@@ -50,14 +50,8 @@ async function layoutPlane(proc: ProcessDef): Promise<LaidPlane> {
   for (const rn of res.nodes) {
     const pn = (rn.data as { node: ProcessNode }).node
     const pos = absPos(rn.id)
-    const w =
-      pn.type === 'group'
-        ? Number(rn.style?.width ?? 240)
-        : nodeSize(pn).width
-    const h =
-      pn.type === 'group'
-        ? Number(rn.style?.height ?? 130)
-        : nodeSize(pn).height
+    const w = pn.type === 'group' ? Number(rn.style?.width ?? 240) : nodeSize(pn).width
+    const h = pn.type === 'group' ? Number(rn.style?.height ?? 130) : nodeSize(pn).height
     nodes.push({ id: rn.id, node: pn, x: pos.x + 28, y: pos.y + 44, w, h })
     maxX = Math.max(maxX, pos.x + w + 56)
     maxY = Math.max(maxY, pos.y + h + 68)
@@ -73,22 +67,26 @@ async function layoutPlane(proc: ProcessDef): Promise<LaidPlane> {
   }
 }
 
-type CameraPreset = 'exploded' | 'cinematic' | 'flat'
+type CameraPreset = 'focus' | 'exploded' | 'flat'
 
-const PRESETS: Record<CameraPreset, { rotX: number; rotZ: number; spread: number; zoom: number }> = {
-  exploded: { rotX: 54, rotZ: -26, spread: 195, zoom: 0.72 },
-  cinematic: { rotX: 38, rotZ: -12, spread: 155, zoom: 0.8 },
-  flat: { rotX: 0, rotZ: 0, spread: 0, zoom: 0.9 }
+// Focus is the default: straight-on (rotZ=0) with a gentle 16° pitch so L0 text is razor-sharp
+// while L-1 callers float clearly above and L+1 callees float clearly below.
+const PRESETS: Record<CameraPreset, { rotX: number; rotZ: number; spread: number; yStep: number }> = {
+  focus: { rotX: 16, rotZ: 0, spread: 145, yStep: 215 },
+  exploded: { rotX: 44, rotZ: -18, spread: 210, yStep: 120 },
+  flat: { rotX: 0, rotZ: 0, spread: 0, yStep: 0 }
 }
 
-interface PlaneBoxProps {
+interface PlaneDeckProps {
   plane: LaidPlane
-  level: number // -1 callers, 0 active, 1 callees, 2 deep
+  level: number
   offsetX: number
   offsetY: number
   z: number
   scale: number
   selectedNodeId: string | null
+  linkedProcId: string | null
+  onHoverProc: (procId: string | null) => void
   onSelectNode: (procId: string, nodeId: string) => void
   onDrill: (targetId: string, dir: 'up' | 'down') => void
 }
@@ -101,20 +99,33 @@ function PlaneDeck({
   z,
   scale,
   selectedNodeId,
+  linkedProcId,
+  onHoverProc,
   onSelectNode,
   onDrill
-}: PlaneBoxProps) {
+}: PlaneDeckProps) {
   const isActive = level === 0
+  const isLinked = !isActive && linkedProcId === plane.proc.id
   const levelLabel =
-    level === -1 ? 'L-1 · CALLER' : level === 0 ? 'L0 · ACTIVE PROCESS' : level === 1 ? 'L+1 · SUBPROCESS' : 'L+2 · DEEP'
+    level === -1 ? 'L-1 · CALLER' : level === 0 ? 'L0 · ACTIVE' : level === 1 ? 'L+1 · SUBPROCESS' : 'L+2 · DEEP'
+
+  // Gently lift a callee/caller plane when its linked Call Process node is hovered
+  const liftZ = isLinked ? z + 34 : z
+  const effScale = isLinked ? scale * 1.05 : scale
 
   return (
     <div
-      className={`bw3d-plane bw3d-level-${level < 0 ? 'up' : level}`}
+      className={`bw3d-plane bw3d-level-${level < 0 ? 'up' : level} ${isLinked ? 'is-linked' : ''}`}
       style={{
         width: plane.width,
         height: plane.height,
-        transform: `translate3d(${offsetX - plane.width / 2}px, ${offsetY - plane.height / 2}px, ${z}px) scale(${scale})`
+        transform: `translate3d(${offsetX - plane.width / 2}px, ${offsetY - plane.height / 2}px, ${liftZ}px) scale(${effScale})`
+      }}
+      onMouseEnter={() => {
+        if (!isActive) onHoverProc(plane.proc.id)
+      }}
+      onMouseLeave={() => {
+        if (!isActive) onHoverProc(null)
       }}
       onClick={(e) => {
         e.stopPropagation()
@@ -127,15 +138,22 @@ function PlaneDeck({
         <span className="bw3d-plane-pkg">{plane.proc.pkg || plane.proc.moduleId}</span>
         {!isActive && (
           <span className="bw3d-plane-jump">
-            Focus layer <ArrowUpRight size={12} />
+            {level < 0 ? 'Ascend' : 'Descend'} <ArrowUpRight size={12} />
           </span>
         )}
       </div>
 
-      {/* SVG edges inside this plane */}
       <svg className="bw3d-edges" width={plane.width} height={plane.height}>
         <defs>
-          <marker id={`arr-${plane.proc.id}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <marker
+            id={`arr-${plane.proc.id}`}
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6" />
           </marker>
         </defs>
@@ -163,7 +181,6 @@ function PlaneDeck({
         })}
       </svg>
 
-      {/* Group containers */}
       {plane.nodes
         .filter((n) => n.node.type === 'group')
         .map((n) => {
@@ -172,13 +189,15 @@ function PlaneDeck({
             <div
               key={n.id}
               className={`bw3d-group ${n.node.faultHandler ? 'is-fault' : ''}`}
-              style={{
-                left: n.x,
-                top: n.y,
-                width: n.w,
-                height: n.h,
-                '--g-accent': st.color
-              } as React.CSSProperties}
+              style={
+                {
+                  left: n.x,
+                  top: n.y,
+                  width: n.w,
+                  height: n.h,
+                  '--g-accent': st.color
+                } as React.CSSProperties
+              }
             >
               <div className="bw3d-group-head">
                 <span>{st.label}</span>
@@ -188,7 +207,6 @@ function PlaneDeck({
           )
         })}
 
-      {/* Activity cards */}
       {plane.nodes
         .filter((n) => n.node.type === 'activity')
         .map((n) => {
@@ -197,17 +215,26 @@ function PlaneDeck({
           const Icon = st.icon
           const isCall = cat === 'callprocess' && !!n.node.subProcess
           const isSel = isActive && selectedNodeId === n.id
+          const isCallLinked = isActive && isCall && linkedProcId === n.node.subProcess
           return (
             <div
               key={n.id}
-              className={`bw3d-node ${isCall ? 'is-call' : ''} ${isSel ? 'is-selected' : ''}`}
-              style={{
-                left: n.x,
-                top: n.y,
-                width: n.w,
-                height: n.h,
-                '--accent': st.color
-              } as React.CSSProperties}
+              className={`bw3d-node ${isCall ? 'is-call' : ''} ${isSel ? 'is-selected' : ''} ${isCallLinked ? 'is-linked' : ''}`}
+              style={
+                {
+                  left: n.x,
+                  top: n.y,
+                  width: n.w,
+                  height: n.h,
+                  '--accent': st.color
+                } as React.CSSProperties
+              }
+              onMouseEnter={() => {
+                if (isActive && isCall && n.node.subProcess) onHoverProc(n.node.subProcess)
+              }}
+              onMouseLeave={() => {
+                if (isActive && isCall) onHoverProc(null)
+              }}
               onClick={(e) => {
                 if (!isActive) return
                 e.stopPropagation()
@@ -259,25 +286,63 @@ export function Stack3DView({ focusId }: { focusId: string }) {
   const select = useStore((s) => s.select)
   const navigate = useStore((s) => s.navigate)
 
-  const [preset, setPreset] = useState<CameraPreset>('exploded')
-  const [rotX, setRotX] = useState(PRESETS.exploded.rotX)
-  const [rotZ, setRotZ] = useState(PRESETS.exploded.rotZ)
-  const [spread, setSpread] = useState(PRESETS.exploded.spread)
-  const [zoom, setZoom] = useState(PRESETS.exploded.zoom)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [stageSize, setStageSize] = useState({ w: 960, h: 720 })
+
+  const [preset, setPreset] = useState<CameraPreset>('focus')
+  const [rotX, setRotX] = useState(PRESETS.focus.rotX)
+  const [rotZ, setRotZ] = useState(PRESETS.focus.rotZ)
+  const [spread, setSpread] = useState(PRESETS.focus.spread)
+  const [yStep, setYStep] = useState(PRESETS.focus.yStep)
+  const [zoom, setZoom] = useState(0.75)
   const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [dragging, setDragging] = useState(false)
   const [animDir, setAnimDir] = useState<'up' | 'down' | 'none'>('none')
   const [animKey, setAnimKey] = useState(0)
+  const [hoveredProc, setHoveredProc] = useState<string | null>(null)
 
   const [activePlane, setActivePlane] = useState<LaidPlane | null>(null)
   const [callerPlanes, setCallerPlanes] = useState<LaidPlane[]>([])
   const [calleePlanes, setCalleePlanes] = useState<LaidPlane[]>([])
   const [deepPlanes, setDeepPlanes] = useState<LaidPlane[]>([])
 
-  const dragRef = useRef<{ x: number; y: number; rotX: number; rotZ: number; panX: number; panY: number; mode: 'orbit' | 'pan' } | null>(null)
+  const dragRef = useRef<{
+    x: number
+    y: number
+    rotX: number
+    rotZ: number
+    panX: number
+    panY: number
+    mode: 'orbit' | 'pan'
+  } | null>(null)
 
   const activeProc = idx.procs.get(focusId)
 
-  // Compute neighbouring layers and lay them out with ELK
+  // Track stage dimensions for auto-fit zoom
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el) return
+    const ro = new ResizeObserver((entries) => {
+      const r = entries[0]?.contentRect
+      if (r && r.width > 0) setStageSize({ w: r.width, h: r.height })
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const computeFitZoom = useCallback(
+    (plane: LaidPlane | null) => {
+      if (!plane) return 0.78
+      // Reserve comfortable space for the left elevator rail + top/bottom HUD
+      const availW = Math.max(stageSize.w - 250, 320)
+      const availH = Math.max(stageSize.h - 210, 260)
+      const fit = Math.min(availW / plane.width, availH / plane.height)
+      return Math.max(0.45, Math.min(1.0, fit * 0.92))
+    },
+    [stageSize.w, stageSize.h]
+  )
+
+  // Lay out L0, L-1 callers, L+1 callees, and L+2 deep callees sequentially
   useEffect(() => {
     if (!activeProc) return
     let cancelled = false
@@ -293,14 +358,14 @@ export function Stack3DView({ focusId }: { focusId: string }) {
       .filter((p): p is ProcessDef => !!p && p.id !== focusId)
       .slice(0, 4)
 
-    const calleeIds = new Set([focusId, ...callees.map((p) => p.id)])
+    const seen = new Set([focusId, ...callees.map((p) => p.id)])
     const deep: ProcessDef[] = []
     for (const c of callees) {
       for (const next of idx.callees.get(c.id) ?? []) {
-        if (!next.resolved || calleeIds.has(next.target)) continue
+        if (!next.resolved || seen.has(next.target)) continue
         const p = idx.procs.get(next.target)
         if (p) {
-          calleeIds.add(p.id)
+          seen.add(p.id)
           deep.push(p)
         }
         if (deep.length >= 3) break
@@ -322,6 +387,8 @@ export function Stack3DView({ focusId }: { focusId: string }) {
         setCallerPlanes(up)
         setCalleePlanes(down)
         setDeepPlanes(dp)
+        setPan({ x: 52, y: 0 })
+        setHoveredProc(null)
       } catch (err) {
         console.error('3D layout failed:', err)
       }
@@ -332,24 +399,54 @@ export function Stack3DView({ focusId }: { focusId: string }) {
     }
   }, [activeProc, focusId, idx])
 
-  const applyPreset = (p: CameraPreset) => {
-    setPreset(p)
-    setRotX(PRESETS[p].rotX)
-    setRotZ(PRESETS[p].rotZ)
-    setSpread(PRESETS[p].spread)
-    setZoom(PRESETS[p].zoom)
-    setPan({ x: 0, y: 0 })
-  }
+  // Auto-fit zoom whenever activePlane changes or stage resizes
+  useEffect(() => {
+    if (activePlane) setZoom(computeFitZoom(activePlane))
+  }, [activePlane, computeFitZoom])
 
-  const drillTo = (targetId: string, dir: 'up' | 'down') => {
-    if (!idx.procs.has(targetId)) return
-    setAnimDir(dir)
-    setAnimKey((k) => k + 1)
-    navigate({ view: 'stack3d', id: targetId })
-  }
+  const applyPreset = useCallback(
+    (p: CameraPreset) => {
+      setPreset(p)
+      setRotX(PRESETS[p].rotX)
+      setRotZ(PRESETS[p].rotZ)
+      setSpread(PRESETS[p].spread)
+      setYStep(PRESETS[p].yStep)
+      setZoom(computeFitZoom(activePlane))
+      setPan({ x: 52, y: 0 })
+    },
+    [activePlane, computeFitZoom]
+  )
 
-  // Horizontal positions for sibling planes on a layer
-  const layoutRow = (planes: LaidPlane[], scale: number, gap = 64) => {
+  const drillTo = useCallback(
+    (targetId: string, dir: 'up' | 'down') => {
+      if (!idx.procs.has(targetId)) return
+      setAnimDir(dir)
+      setAnimKey((k) => k + 1)
+      navigate({ view: 'stack3d', id: targetId })
+    },
+    [idx, navigate]
+  )
+
+  // Keyboard shortcuts: ArrowUp = ascend to caller, ArrowDown = descend to first callee, Space = toggle Focus/Exploded
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT') return
+      if (e.key === 'ArrowUp' && !e.altKey && callerPlanes[0]) {
+        e.preventDefault()
+        drillTo(callerPlanes[0].proc.id, 'up')
+      } else if (e.key === 'ArrowDown' && !e.altKey && calleePlanes[0]) {
+        e.preventDefault()
+        drillTo(calleePlanes[0].proc.id, 'down')
+      } else if (e.key === ' ') {
+        e.preventDefault()
+        applyPreset(preset === 'focus' ? 'exploded' : 'focus')
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [callerPlanes, calleePlanes, drillTo, applyPreset, preset])
+
+  const layoutRow = (planes: LaidPlane[], scale: number, gap = 46) => {
     const widths = planes.map((p) => p.width * scale)
     const total = widths.reduce((a, b) => a + b, 0) + Math.max(planes.length - 1, 0) * gap
     let cursor = -total / 2
@@ -360,27 +457,23 @@ export function Stack3DView({ focusId }: { focusId: string }) {
     })
   }
 
-  const callerRow = useMemo(() => layoutRow(callerPlanes, 0.54, 48), [callerPlanes])
-  const calleeRow = useMemo(() => layoutRow(calleePlanes, 0.58, 52), [calleePlanes])
-  const deepRow = useMemo(() => layoutRow(deepPlanes, 0.44, 42), [deepPlanes])
+  const callerRow = useMemo(() => layoutRow(callerPlanes, 0.5, 42), [callerPlanes])
+  const calleeRow = useMemo(() => layoutRow(calleePlanes, 0.54, 44), [calleePlanes])
+  const deepRow = useMemo(() => layoutRow(deepPlanes, 0.4, 38), [deepPlanes])
 
-  // Compute 3D vertical beam pillars from Call Process nodes on L0 -> L+1
+  // 3D vertical beams from Call Process nodes on L0 down into L+1
   const pillars = useMemo(() => {
     if (!activePlane || spread < 20) return []
-    const out: { id: string; x: number; y: number; height: number; zTop: number; label: string; color: string }[] = []
+    const out: { id: string; x: number; y: number; height: number; subProcess: string; color: string }[] = []
     for (const n of activePlane.nodes) {
       if (n.node.category !== 'callprocess' || !n.node.subProcess) continue
-      const exists = calleeRow.some((c) => c.plane.proc.id === n.node.subProcess)
-      if (!exists) continue
-      const x = n.x + n.w / 2 - activePlane.width / 2
-      const y = n.y + n.h / 2 - activePlane.height / 2
+      if (!calleeRow.some((c) => c.plane.proc.id === n.node.subProcess)) continue
       out.push({
         id: `beam-${n.id}`,
-        x,
-        y,
+        x: n.x + n.w / 2 - activePlane.width / 2,
+        y: n.y + n.h / 2 - activePlane.height / 2,
         height: spread,
-        zTop: 0,
-        label: n.node.subProcess.split('.').pop() ?? n.node.subProcess,
+        subProcess: n.node.subProcess,
         color: n.node.spawn ? '#f59e0b' : '#14b8a6'
       })
     }
@@ -390,9 +483,11 @@ export function Stack3DView({ focusId }: { focusId: string }) {
   const selectedNodeId =
     selection?.kind === 'node' && selection.processId === focusId ? selection.nodeId : null
 
+  // Left-drag = natural Pan; Right-drag or Shift+drag = Orbit/Tilt (clamped to readable angles!)
   const onPointerDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('button, input, .bw3d-node, .bw3d-hud')) return
-    const mode = e.button === 2 || e.shiftKey ? 'pan' : 'orbit'
+    const mode = e.button === 2 || e.shiftKey ? 'orbit' : 'pan'
+    setDragging(true)
     dragRef.current = { x: e.clientX, y: e.clientY, rotX, rotZ, panX: pan.x, panY: pan.y, mode }
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   }
@@ -403,24 +498,27 @@ export function Stack3DView({ focusId }: { focusId: string }) {
     const dx = e.clientX - d.x
     const dy = e.clientY - d.y
     if (d.mode === 'orbit') {
-      setRotZ(d.rotZ - dx * 0.28)
-      setRotX(Math.max(0, Math.min(72, d.rotX - dy * 0.25)))
+      // Clamp orbit angles so the active layer never flips upside-down or becomes unreadable
+      setRotZ(Math.max(-38, Math.min(38, d.rotZ - dx * 0.22)))
+      setRotX(Math.max(0, Math.min(58, d.rotX - dy * 0.22)))
     } else {
       setPan({ x: d.panX + dx, y: d.panY + dy })
     }
   }
 
   const onPointerUp = () => {
+    setDragging(false)
     dragRef.current = null
   }
 
   const onWheel = (e: React.WheelEvent) => {
-    setZoom((z) => Math.max(0.32, Math.min(1.5, z - e.deltaY * 0.0008)))
+    setZoom((z) => Math.max(0.35, Math.min(1.4, z - e.deltaY * 0.0007)))
   }
 
   return (
     <div
-      className="bw3d-stage"
+      ref={stageRef}
+      className={`bw3d-stage ${dragging ? 'is-dragging' : ''}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -432,7 +530,7 @@ export function Stack3DView({ focusId }: { focusId: string }) {
         <div className="bw-proc-banner">
           <Box size={14} className="text-purple" />
           <span className="bw-proc-banner-name">{activeProc?.name ?? focusId}</span>
-          <span className="bw-proc-banner-pkg">3D Spatial Stack</span>
+          <span className="bw-proc-banner-pkg">3D Stack</span>
         </div>
         <button
           className="bw-chip-btn"
@@ -453,16 +551,24 @@ export function Stack3DView({ focusId }: { focusId: string }) {
             <span className="bw3d-elev-empty">Entry point</span>
           ) : (
             callerPlanes.map((p) => (
-              <button key={p.proc.id} className="bw3d-elev-btn" onClick={() => drillTo(p.proc.id, 'up')}>
+              <button
+                key={p.proc.id}
+                className={`bw3d-elev-btn ${hoveredProc === p.proc.id ? 'is-hi' : ''}`}
+                onMouseEnter={() => setHoveredProc(p.proc.id)}
+                onMouseLeave={() => setHoveredProc(null)}
+                onClick={() => drillTo(p.proc.id, 'up')}
+              >
                 {p.proc.name}
               </button>
             ))
           )}
         </div>
+
         <div className="bw3d-elev-section is-active">
           <div className="bw3d-elev-lbl">L0 ACTIVE</div>
           <div className="bw3d-elev-cur">{activeProc?.name}</div>
         </div>
+
         <div className="bw3d-elev-section">
           <div className="bw3d-elev-lbl">
             <ArrowDown size={11} /> L+1 CALLEES ({calleePlanes.length})
@@ -471,17 +577,30 @@ export function Stack3DView({ focusId }: { focusId: string }) {
             <span className="bw3d-elev-empty">Leaf process</span>
           ) : (
             calleePlanes.map((p) => (
-              <button key={p.proc.id} className="bw3d-elev-btn" onClick={() => drillTo(p.proc.id, 'down')}>
+              <button
+                key={p.proc.id}
+                className={`bw3d-elev-btn ${hoveredProc === p.proc.id ? 'is-hi' : ''}`}
+                onMouseEnter={() => setHoveredProc(p.proc.id)}
+                onMouseLeave={() => setHoveredProc(null)}
+                onClick={() => drillTo(p.proc.id, 'down')}
+              >
                 {p.proc.name}
               </button>
             ))
           )}
         </div>
+
         {deepPlanes.length > 0 && (
           <div className="bw3d-elev-section">
             <div className="bw3d-elev-lbl">L+2 DEEP ({deepPlanes.length})</div>
             {deepPlanes.map((p) => (
-              <button key={p.proc.id} className="bw3d-elev-btn is-dim" onClick={() => drillTo(p.proc.id, 'down')}>
+              <button
+                key={p.proc.id}
+                className={`bw3d-elev-btn is-dim ${hoveredProc === p.proc.id ? 'is-hi' : ''}`}
+                onMouseEnter={() => setHoveredProc(p.proc.id)}
+                onMouseLeave={() => setHoveredProc(null)}
+                onClick={() => drillTo(p.proc.id, 'down')}
+              >
                 {p.proc.name}
               </button>
             ))}
@@ -498,10 +617,9 @@ export function Stack3DView({ focusId }: { focusId: string }) {
             transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom}) rotateX(${rotX}deg) rotateZ(${rotZ}deg)`
           }}
         >
-          {/* Reference architectural floor grid at bottom */}
           <div
             className="bw3d-floor"
-            style={{ transform: `translate3d(-700px, -450px, ${-(spread * (deepPlanes.length ? 2.4 : 1.5))}px)` }}
+            style={{ transform: `translate3d(-700px, -450px, ${-(spread * (deepPlanes.length ? 2.3 : 1.5))}px)` }}
           />
 
           {/* L+2 Deep callees */}
@@ -512,10 +630,12 @@ export function Stack3DView({ focusId }: { focusId: string }) {
                 plane={plane}
                 level={2}
                 offsetX={x}
-                offsetY={36}
+                offsetY={yStep * 1.75}
                 z={-spread * 2}
-                scale={0.44}
+                scale={0.4}
                 selectedNodeId={null}
+                linkedProcId={hoveredProc}
+                onHoverProc={setHoveredProc}
                 onSelectNode={() => {}}
                 onDrill={drillTo}
               />
@@ -529,32 +649,39 @@ export function Stack3DView({ focusId }: { focusId: string }) {
                 plane={plane}
                 level={1}
                 offsetX={x}
-                offsetY={16}
+                offsetY={yStep}
                 z={-spread}
-                scale={0.58}
+                scale={0.54}
                 selectedNodeId={null}
+                linkedProcId={hoveredProc}
+                onHoverProc={setHoveredProc}
                 onSelectNode={() => {}}
                 onDrill={drillTo}
               />
             ))}
 
-          {/* Vertical 3D Data Conduit Beams dropping from L0 Call Process nodes to L+1 */}
-          {pillars.map((b) => (
-            <div
-              key={b.id}
-              className="bw3d-beam"
-              style={{
-                left: 0,
-                top: 0,
-                height: b.height,
-                '--beam-color': b.color,
-                transform: `translate3d(${b.x}px, ${b.y}px, ${b.zTop}px) rotateX(-90deg)`
-              } as React.CSSProperties}
-            >
-              <div className="bw3d-beam-line" />
-              <div className="bw3d-beam-pulse" />
-            </div>
-          ))}
+          {/* Vertical 3D Data Conduit Beams */}
+          {pillars.map((b) => {
+            const hi = hoveredProc === b.subProcess
+            return (
+              <div
+                key={b.id}
+                className={`bw3d-beam ${hi ? 'is-hi' : ''}`}
+                style={
+                  {
+                    left: 0,
+                    top: 0,
+                    height: b.height,
+                    '--beam-color': b.color,
+                    transform: `translate3d(${b.x}px, ${b.y}px, 0px) rotateX(-90deg)`
+                  } as React.CSSProperties
+                }
+              >
+                <div className="bw3d-beam-line" />
+                <div className="bw3d-beam-pulse" />
+              </div>
+            )
+          })}
 
           {/* L0 Active Process */}
           {activePlane && (
@@ -566,12 +693,14 @@ export function Stack3DView({ focusId }: { focusId: string }) {
               z={0}
               scale={1}
               selectedNodeId={selectedNodeId}
+              linkedProcId={hoveredProc}
+              onHoverProc={setHoveredProc}
               onSelectNode={(pid, nid) => select({ kind: 'node', processId: pid, nodeId: nid })}
               onDrill={drillTo}
             />
           )}
 
-          {/* L-1 Callers floating above */}
+          {/* L-1 Callers floating cleanly above */}
           {spread > 10 &&
             callerRow.map(({ plane, x }) => (
               <PlaneDeck
@@ -579,10 +708,12 @@ export function Stack3DView({ focusId }: { focusId: string }) {
                 plane={plane}
                 level={-1}
                 offsetX={x}
-                offsetY={-20}
+                offsetY={-yStep * 0.92}
                 z={spread}
-                scale={0.54}
+                scale={0.5}
                 selectedNodeId={null}
+                linkedProcId={hoveredProc}
+                onHoverProc={setHoveredProc}
                 onSelectNode={() => {}}
                 onDrill={drillTo}
               />
@@ -593,11 +724,11 @@ export function Stack3DView({ focusId }: { focusId: string }) {
       {/* Bottom Camera Controls Dock */}
       <div className="bw3d-hud bw3d-dock">
         <div className="bw-seg">
+          <button className={preset === 'focus' ? 'is-active' : ''} onClick={() => applyPreset('focus')}>
+            <Compass size={12} /> Focus
+          </button>
           <button className={preset === 'exploded' ? 'is-active' : ''} onClick={() => applyPreset('exploded')}>
             <Layers size={12} /> Exploded
-          </button>
-          <button className={preset === 'cinematic' ? 'is-active' : ''} onClick={() => applyPreset('cinematic')}>
-            <Compass size={12} /> Tilt
           </button>
           <button className={preset === 'flat' ? 'is-active' : ''} onClick={() => applyPreset('flat')}>
             <Maximize2 size={12} /> Flat
@@ -615,11 +746,11 @@ export function Stack3DView({ focusId }: { focusId: string }) {
           />
         </label>
 
-        <button className="bw-chip-btn" onClick={() => applyPreset(preset)} title="Reset camera">
-          <RotateCcw size={12} /> Reset
+        <button className="bw-chip-btn" onClick={() => applyPreset(preset)} title="Re-center & fit active layer">
+          <Crosshair size={12} /> Fit
         </button>
 
-        <span className="bw3d-hint">Drag to orbit · Shift+Drag to pan · Scroll to zoom · Click any layer to fly</span>
+        <span className="bw3d-hint">Drag pan · Right-drag tilt · ↑↓ switch layers · Space explode</span>
       </div>
     </div>
   )
