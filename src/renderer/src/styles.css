@@ -2085,3 +2085,465 @@ button {
   border: 1px solid var(--border-strong) !important;
   border-radius: var(--radius) !important;
 }
+
+/* ================================================================ 3D Exploded Layer Stack */
+.bw3d-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 60%), var(--bg-0);
+  cursor: grab;
+  user-select: none;
+}
+.bw3d-stage:active {
+  cursor: grabbing;
+}
+
+.bw3d-viewport {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1850px;
+  perspective-origin: 50% 46%;
+}
+
+.bw3d-world {
+  position: relative;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bw3d-stage.is-dragging .bw3d-world {
+  transition: none;
+}
+
+@keyframes bw3dFlyDown {
+  0% {
+    opacity: 0.4;
+    margin-top: 72px;
+  }
+  100% {
+    opacity: 1;
+    margin-top: 0;
+  }
+}
+@keyframes bw3dFlyUp {
+  0% {
+    opacity: 0.4;
+    margin-top: -72px;
+  }
+  100% {
+    opacity: 1;
+    margin-top: 0;
+  }
+}
+.bw3d-anim-down {
+  animation: bw3dFlyDown 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bw3d-anim-up {
+  animation: bw3dFlyUp 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bw3d-floor {
+  position: absolute;
+  width: 1400px;
+  height: 900px;
+  border-radius: 24px;
+  border: 1px solid var(--border-hairline);
+  background-image:
+    linear-gradient(var(--border-hairline) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border-hairline) 1px, transparent 1px);
+  background-size: 48px 48px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.bw3d-plane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-style: preserve-3d;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg-1) 88%, transparent);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48), var(--specular);
+  transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease, border-color 180ms ease;
+}
+
+.bw3d-level-0 {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 1px var(--accent-soft), 0 32px 72px rgba(0, 0, 0, 0.55), var(--specular);
+}
+.bw3d-level-up {
+  opacity: 0.72;
+  cursor: pointer;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+.bw3d-level-up:hover {
+  opacity: 0.96;
+  border-color: #f59e0b;
+}
+.bw3d-level-1 {
+  opacity: 0.82;
+  cursor: pointer;
+}
+.bw3d-level-1:hover {
+  opacity: 0.98;
+  border-color: var(--accent);
+}
+.bw3d-level-2 {
+  opacity: 0.44;
+  cursor: pointer;
+}
+.bw3d-level-2:hover,
+.bw3d-plane.is-linked {
+  opacity: 0.98;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft), 0 28px 64px rgba(0, 0, 0, 0.55);
+}
+.bw3d-node.is-linked {
+  transform: translateZ(12px);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft), 0 12px 26px rgba(0, 0, 0, 0.45);
+}
+.bw3d-beam.is-hi .bw3d-beam-line {
+  width: 3px;
+  box-shadow: 0 0 18px var(--beam-color);
+}
+.bw3d-elev-btn.is-hi {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.bw3d-plane-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-2) 85%, transparent);
+  border-radius: 12px 12px 0 0;
+}
+.bw3d-plane-level {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+.bw3d-level-up .bw3d-plane-level {
+  color: #f59e0b;
+}
+.bw3d-plane-title {
+  font-weight: 700;
+  font-size: 12px;
+}
+.bw3d-plane-pkg {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-3);
+}
+.bw3d-plane-jump {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+}
+
+.bw3d-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bw3d-group {
+  position: absolute;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-2) 50%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--g-accent) 45%, transparent);
+  pointer-events: none;
+}
+.bw3d-group.is-fault {
+  background: rgba(239, 68, 68, 0.05);
+  border-color: rgba(239, 68, 68, 0.42);
+}
+.bw3d-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  font-size: 10.5px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.bw3d-group-head span {
+  font-family: var(--mono);
+  font-size: 9px;
+  text-transform: uppercase;
+  color: var(--g-accent);
+  font-weight: 700;
+}
+
+.bw3d-node {
+  position: absolute;
+  border-radius: 7px;
+  background: var(--surface-node);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform 150ms ease, border-color 120ms ease, box-shadow 150ms ease;
+}
+.bw3d-level-0 .bw3d-node:hover {
+  transform: translateZ(10px);
+  border-color: var(--accent);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45);
+}
+.bw3d-node.is-call {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 1px var(--accent-soft), var(--shadow-sm);
+}
+.bw3d-node.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.bw3d-node-bar {
+  width: 3px;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+.bw3d-node-inner {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.bw3d-node-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.bw3d-node-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.bw3d-node-titles {
+  flex: 1;
+  min-width: 0;
+}
+.bw3d-node-name {
+  font-weight: 600;
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bw3d-node-type {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-3);
+}
+.bw3d-node-sub {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bw3d-portal-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.bw3d-portal-btn:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Vertical 3D Data Conduit Beams */
+.bw3d-beam {
+  position: absolute;
+  width: 2px;
+  transform-origin: top center;
+  pointer-events: none;
+}
+.bw3d-beam-line {
+  width: 2px;
+  height: 100%;
+  background: linear-gradient(180deg, var(--beam-color), color-mix(in srgb, var(--beam-color) 18%, transparent));
+  box-shadow: 0 0 10px var(--beam-color);
+}
+@keyframes bw3dPulseDrop {
+  0% {
+    top: 0%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    top: 94%;
+    opacity: 0;
+  }
+}
+.bw3d-beam-pulse {
+  position: absolute;
+  left: -2px;
+  width: 6px;
+  height: 14px;
+  border-radius: 99px;
+  background: var(--beam-color);
+  box-shadow: 0 0 12px var(--beam-color);
+  animation: bw3dPulseDrop 1.8s linear infinite;
+}
+
+/* 3D HUD & Elevator */
+.bw3d-hud {
+  position: absolute;
+  z-index: 40;
+  cursor: default;
+}
+.bw3d-hud-tl {
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bw3d-elevator {
+  left: 12px;
+  top: 58px;
+  width: 176px;
+  background: color-mix(in srgb, var(--bg-1) 92%, transparent);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-md);
+}
+.bw3d-elev-section {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.bw3d-elev-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.bw3d-elev-lbl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-3);
+}
+.bw3d-elev-section.is-active .bw3d-elev-lbl {
+  color: var(--accent);
+}
+.bw3d-elev-cur {
+  font-weight: 700;
+  font-size: 11.5px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--text-0);
+}
+.bw3d-elev-btn {
+  text-align: left;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bw3d-elev-btn:hover {
+  background: var(--bg-3);
+  color: var(--accent);
+}
+.bw3d-elev-btn.is-dim {
+  color: var(--text-3);
+}
+.bw3d-elev-empty {
+  font-size: 10.5px;
+  color: var(--text-3);
+  padding-left: 4px;
+}
+
+.bw3d-dock {
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: var(--radius);
+  background: var(--bg-1);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-md);
+  white-space: nowrap;
+}
+.bw3d-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-2);
+}
+.bw3d-slider input {
+  width: 82px;
+  accent-color: var(--accent);
+}
+.bw3d-hint {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-3);
+  padding-left: 4px;
+  border-left: 1px solid var(--border);
+}

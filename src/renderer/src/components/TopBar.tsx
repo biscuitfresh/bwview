@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Box,
   FolderOpen,
   Home,
   Moon,
@@ -15,6 +16,7 @@ import { useStore } from '../store'
 
 export function TopBar({ onPick, onReload }: { onPick: () => void; onReload: () => void }) {
   const ws = useStore((s) => s.workspace)
+  const idx = useStore((s) => s.index)
   const route = useStore((s) => s.route)
   const history = useStore((s) => s.history)
   const historyIndex = useStore((s) => s.historyIndex)
@@ -64,9 +66,22 @@ export function TopBar({ onPick, onReload }: { onPick: () => void; onReload: () 
               <button className={route.view === 'graph' ? 'is-active' : ''} onClick={() => navigate({ view: 'graph' })}>
                 <Network size={13} /> Dependency Map
               </button>
+              <button
+                className={route.view === 'stack3d' ? 'is-active' : ''}
+                onClick={() => {
+                  const target =
+                    route.view === 'process' || route.view === 'stack3d'
+                      ? route.id
+                      : idx?.entryPoints[0]?.id ?? ws.processes[0]?.id
+                  if (target) navigate({ view: 'stack3d', id: target })
+                }}
+                title="Experimental 3D Exploded Layer Stack"
+              >
+                <Box size={13} /> 3D Stack
+              </button>
             </nav>
 
-            {route.view === 'process' && (
+            {(route.view === 'process' || route.view === 'stack3d') && (
               <div className="bw-crumb">
                 <span>/</span>
                 <span className="bw-crumb-proc" title={route.id}>

@@ -5,6 +5,7 @@ import { buildIndex, type WorkspaceIndex } from './indexer'
 export type Route =
   | { view: 'home' }
   | { view: 'process'; id: string; focusNode?: string }
+  | { view: 'stack3d'; id: string }
   | { view: 'graph'; focus?: string }
 
 export type Selection =
@@ -96,7 +97,13 @@ export const useStore = create<State>((set, get) => ({
     const h = history.slice(0, historyIndex + 1)
     h.push(r)
     const sel: Selection =
-      r.view === 'process' ? (r.focusNode ? { kind: 'node', processId: r.id, nodeId: r.focusNode } : { kind: 'process', id: r.id }) : get().selection
+      r.view === 'process'
+        ? r.focusNode
+          ? { kind: 'node', processId: r.id, nodeId: r.focusNode }
+          : { kind: 'process', id: r.id }
+        : r.view === 'stack3d'
+          ? { kind: 'process', id: r.id }
+          : get().selection
     set({ route: r, history: h.slice(-100), historyIndex: Math.min(h.length - 1, 99), selection: sel })
   },
   back: () => {

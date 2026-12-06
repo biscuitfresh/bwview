@@ -5,6 +5,7 @@ import { Sidebar } from './components/Sidebar'
 import { Inspector } from './components/Inspector'
 import { HomeView, WelcomeView } from './components/HomeView'
 import { ProcessView } from './components/ProcessView'
+import { Stack3DView } from './components/Stack3DView'
 import { GraphView } from './components/GraphView'
 import { CommandPalette } from './components/CommandPalette'
 
@@ -77,6 +78,7 @@ export function App() {
       if (r === 'graph') navigate({ view: 'graph' })
       else if (r.startsWith('graph:')) navigate({ view: 'graph', focus: r.slice(6) })
       else if (r.startsWith('process:')) navigate({ view: 'process', id: r.slice(8) })
+      else if (r.startsWith('stack3d:')) navigate({ view: 'stack3d', id: r.slice(8) })
     })()
     return () => {
       mounted = false
@@ -125,6 +127,7 @@ export function App() {
               const proc = idx.procs.get(route.id)
               return proc ? <ProcessView proc={proc} focusNode={route.focusNode} /> : <HomeView />
             })()}
+            {route.view === 'stack3d' && <Stack3DView focusId={route.id} />}
           </main>
           {inspectorOpen && (route.view !== 'home' || selection !== null) && <Inspector />}
         </div>
