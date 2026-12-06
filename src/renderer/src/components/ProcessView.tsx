@@ -15,6 +15,7 @@ import {
 import {
   ArrowDown,
   ArrowRight,
+  Box,
   GitBranch,
   Network,
   Sparkles,
@@ -287,6 +288,13 @@ function ProcessCanvas({ proc, focusNode }: { proc: ProcessDef; focusNode?: stri
             title="Fit diagram to screen"
           >
             <Crosshair size={13} /> Fit
+          </button>
+          <button
+            className="bw-chip-btn"
+            onClick={() => navigate({ view: 'stack3d', id: proc.id })}
+            title="Explode into 3D Layer Stack"
+          >
+            <Box size={13} /> 3D Stack
           </button>
           <button
             className="bw-chip-btn"
