@@ -150,6 +150,7 @@ ipcMain.handle('app:initialOpen', () => process.env['BWVIEW_OPEN'] ?? null)
 ipcMain.handle('app:initialRoute', () => process.env['BWVIEW_ROUTE'] ?? null)
 ipcMain.handle('app:samplePath', () => {
   const candidates = [
+    join(process.resourcesPath, 'samples', 'workspace'),
     join(app.getAppPath(), 'samples', 'workspace'),
     join(process.cwd(), 'samples', 'workspace')
   ]

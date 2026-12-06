@@ -27,12 +27,19 @@
     "files": [
       "out/**/*"
     ],
+    "extraResources": [
+      {
+        "from": "samples/workspace",
+        "to": "samples/workspace"
+      }
+    ],
     "linux": {
       "target": [
         "AppImage",
         "deb"
       ],
-      "category": "Development"
+      "category": "Development",
+      "artifactName": "BW-View-${version}-linux-${arch}.${ext}"
     },
     "win": {
       "target": [
@@ -40,10 +47,18 @@
         "portable"
       ]
     },
+    "nsis": {
+      "artifactName": "BW-View-${version}-win-${arch}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "BW-View-${version}-win-${arch}-portable.${ext}"
+    },
     "mac": {
       "target": [
         "dmg"
-      ]
+      ],
+      "category": "public.app-category.developer-tools",
+      "artifactName": "BW-View-${version}-mac-${arch}.${ext}"
     }
   },
   "dependencies": {
