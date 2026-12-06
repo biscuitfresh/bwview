@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpws:process exitOnStandardFault="no" name="fulfillment.OrderEventSubscriber" suppressJoinFailure="yes"
+  targetNamespace="http://xmlns.acme.com/bw6/fulfillment.OrderEventSubscriber"
+  xmlns:bpws="http://docs.oasis-open.org/wsbpel/2.0/process/executable"
+  xmlns:sca-bpel="http://docs.oasis-open.org/ns/opencsa/sca-bpel/200801"
+  xmlns:tibex="http://www.tibco.com/bpel/2007/extensions"
+  xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <tibex:ProcessInfo callable="false" createdBy="architect" modifiers="public" productVersion="6.11.0 V12 2024-11-15" stateless="true"/>
+  <tibex:ProcessInterface context="" input="" output=""/>
+  
+  <bpws:variables>
+    <bpws:variable name="jmsConn" sca-bpel:property="yes" sca-bpel:privateProperty="true" sca-bpel:sharedResourceType="{http://xsd.tns.tibco.com/bw/models/sharedresource/jms}JMSConnectionFactoryConfiguration" type="xsd:string"><bpws:from><bpws:literal>orders.OrderEventsJMS</bpws:literal></bpws:from></bpws:variable>
+  </bpws:variables>
+  <bpws:scope name="scope">
+    <bpws:flow name="flow">
+      <bpws:links>
+        <bpws:link name="RecvToDispatch" tibex:linkType="SUCCESS"/>
+        <bpws:link name="DispatchToAudit" tibex:linkType="SUCCESS"/>
+      </bpws:links>
+      <bpws:extensionActivity>
+        <tibex:receiveEvent createInstance="yes" name="ReceiveOrderEvent" variable="ReceiveOrderEvent">
+          <bpws:sources><bpws:source linkName="RecvToDispatch"/></bpws:sources>
+          <tibex:eventSource>
+            <bwext:BWActivity activityTypeID="bw.jms.receive">
+              <activityConfig><properties name="config"><value sharedResourceProperty="jmsConn" destinationName="acme.orders.created"/></properties></activityConfig>
+            </bwext:BWActivity>
+          </tibex:eventSource>
+        </tibex:receiveEvent>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+  <tibex:extActivity name="DispatchShipment" type="bw.generalactivities.callprocess">
+    <bpws:targets><bpws:target linkName="RecvToDispatch"/></bpws:targets>
+    <bpws:sources><bpws:source linkName="DispatchToAudit"/></bpws:sources>
+    
+    <tibex:CallProcess subProcessName="fulfillment.DispatchShipment"/>
+  </tibex:extActivity>
+</bpws:extensionActivity>
+      <bpws:extensionActivity>
+  <tibex:extActivity name="AuditDispatched" type="bw.generalactivities.callprocess">
+    <bpws:targets><bpws:target linkName="DispatchToAudit"/></bpws:targets>
+    
+    
+    <tibex:CallProcess subProcessName="common.AuditLog"/>
+  </tibex:extActivity>
+</bpws:extensionActivity>
+    </bpws:flow>
+  </bpws:scope>
+</bpws:process>

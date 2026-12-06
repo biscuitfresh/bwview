@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jndi:namedResource xmlns:jndi="http://xsd.tns.tibco.com/amf/models/sharedresource/jndi"
+  xmlns:jms="http://xsd.tns.tibco.com/bw/models/sharedresource/jms"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  name="orders.OrderEventsJMS" type="jms:JMSConnectionFactoryConfiguration">
+  <jndi:configuration xsi:type="jms:JMSConnectionFactoryConfiguration" providerURL="tcp://ems-broker.internal:7222"/>
+</jndi:namedResource>

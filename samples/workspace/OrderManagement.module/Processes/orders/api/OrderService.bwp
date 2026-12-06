@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpws:process exitOnStandardFault="no" name="orders.api.OrderService" suppressJoinFailure="yes"
+  targetNamespace="http://xmlns.acme.com/bw6/orders.api.OrderService"
+  xmlns:bpws="http://docs.oasis-open.org/wsbpel/2.0/process/executable"
+  xmlns:sca-bpel="http://docs.oasis-open.org/ns/opencsa/sca-bpel/200801"
+  xmlns:tibex="http://www.tibco.com/bpel/2007/extensions"
+  xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <tibex:ProcessInfo callable="false" createdBy="architect" modifiers="public" productVersion="6.11.0 V12 2024-11-15" stateless="true"/>
+  <tibex:ProcessInterface context="" input="" output=""/>
+  <bpws:partnerLinks><bpws:partnerLink myRole="use" name="orders" sca-bpel:service="orders"/></bpws:partnerLinks>
+  <bpws:variables>
+    
+  </bpws:variables>
+  <bpws:scope name="scope">
+    <bpws:flow name="flow">
+      <bpws:pick createInstance="yes" name="pick">
+        <bpws:onMessage operation="createOrder" partnerLink="orders">
+          <bpws:scope name="createOrderScope">
+            <bpws:faultHandlers>
+              <bpws:catchAll name="CatchAll">
+                <bpws:flow name="faultFlow">
+                  <bpws:links><bpws:link name="FmtToFaultReply" tibex:linkType="SUCCESS"/></bpws:links>
+                  <bpws:extensionActivity>
+  <tibex:extActivity name="FormatError" type="bw.generalactivities.callprocess">
+    
+    <bpws:sources><bpws:source linkName="FmtToFaultReply"/></bpws:sources>
+    <tibex:inputBindings><tibex:inputBinding expression="&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;&lt;xsl:stylesheet xmlns:xsl=&quot;http://www.w3.org/1999/XSL/Transform&quot; version=&quot;2.0&quot;&gt;&lt;xsl:template match=&quot;/&quot;&gt;&lt;ErrorInput&gt;&lt;faultCode&gt;&lt;xsl:value-of select=&quot;$_error/MsgCode&quot;/&gt;&lt;/faultCode&gt;&lt;faultMessage&gt;&lt;xsl:value-of select=&quot;$_error/Msg&quot;/&gt;&lt;/faultMessage&gt;&lt;/ErrorInput&gt;&lt;/xsl:template&gt;&lt;/xsl:stylesheet&gt;"/></tibex:inputBindings>
+    <tibex:CallProcess subProcessName="common.FormatError"/>
+  </tibex:extActivity>
+</bpws:extensionActivity>
+                  <bpws:reply faultName="clientFault" name="ReplyFault" operation="createOrder" partnerLink="orders">
+                    <bpws:targets><bpws:target linkName="FmtToFaultReply"/></bpws:targets>
+                  </bpws:reply>
+                </bpws:flow>
+              </bpws:catchAll>
+            </bpws:faultHandlers>
+            <bpws:flow name="opFlow">
+              <bpws:links>
+                <bpws:link name="ParseToValidate" tibex:linkType="SUCCESS"/>
+                <bpws:link name="ValidateToProcess" tibex:linkType="SUCCESSWITHCONDITION"/>
+                <bpws:link name="ValidateToReject" tibex:linkType="SUCCESSWITHNOCONDITION"/>
+                <bpws:link name="ProcessToAudit" tibex:linkType="SUCCESS"/>
+                <bpws:link name="AuditToReply" tibex:linkType="SUCCESS"/>
+              </bpws:links>
+              <bpws:empty name="OnMessageStart" tibex:constructor="onMessageStart"/>
+              <bpws:empty name="OnMessageEnd" tibex:constructor="onMessageEnd"/>
+              <bpws:extensionActivity>
+  <tibex:activityExtension name="ParseOrderJSON">
+    
+    <bpws:sources><bpws:source linkName="ParseToValidate"/></bpws:sources>
+    
+    <tibex:config>
+      <bwext:BWActivity activityTypeID="bw.restjson.JsonParser">
+        <activityConfig><properties name="config"><value /></properties></activityConfig>
+      </bwext:BWActivity>
+    </tibex:config>
+  </tibex:activityExtension>
+</bpws:extensionActivity>
+              <bpws:extensionActivity>
+  <tibex:extActivity name="ValidateOrder" type="bw.generalactivities.callprocess">
+    <bpws:targets><bpws:target linkName="ParseToValidate"/></bpws:targets>
+    <bpws:sources><bpws:source linkName="ValidateToProcess"><bpws:transitionCondition>$ValidateOrder/isValid = true()</bpws:transitionCondition></bpws:source><bpws:source linkName="ValidateToReject"><bpws:transitionCondition>##otherwise##</bpws:transitionCondition></bpws:source></bpws:sources>
+    <tibex:inputBindings><tibex:inputBinding expression="&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;&lt;xsl:stylesheet xmlns:xsl=&quot;http://www.w3.org/1999/XSL/Transform&quot; version=&quot;2.0&quot;&gt;&lt;xsl:template match=&quot;/&quot;&gt;&lt;ValidateInput&gt;&lt;customerId&gt;&lt;xsl:value-of select=&quot;$ParseOrderJSON/customerId&quot;/&gt;&lt;/customerId&gt;&lt;totalAmount&gt;&lt;xsl:value-of select=&quot;$ParseOrderJSON/total&quot;/&gt;&lt;/totalAmount&gt;&lt;itemCount&gt;&lt;xsl:value-of select=&quot;count($ParseOrderJSON/items)&quot;/&gt;&lt;/itemCount&gt;&lt;/ValidateInput&gt;&lt;/xsl:template&gt;&lt;/xsl:stylesheet&gt;"/></tibex:inputBindings>
+    <tibex:CallProcess subProcessName="orders.core.ValidateOrder"/>
+  </tibex:extActivity>
+</bpws:extensionActivity>
+              <bpws:extensionActivity>
+  <tibex:extActivity name="ProcessOrder" type="bw.generalactivities.callprocess">
+    <bpws:targets><bpws:target linkName="ValidateToProcess"/></bpws:targets>
+    <bpws:sources><bpws:source linkName="ProcessToAudit"/></bpws:sources>
+    <tibex:inputBindings><tibex:inputBinding expression="&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;&lt;xsl:stylesheet xmlns:xsl=&quot;http://www.w3.org/1999/XSL/Transform&quot; version=&quot;2.0&quot;&gt;&lt;xsl:template match=&quot;/&quot;&gt;&lt;ProcessOrderInput&gt;&lt;orderId&gt;&lt;xsl:value-of select=&quot;$ValidateOrder/orderId&quot;/&gt;&lt;/orderId&gt;&lt;customerId&gt;&lt;xsl:value-of select=&quot;$ParseOrderJSON/customerId&quot;/&gt;&lt;/customerId&gt;&lt;amount&gt;&lt;xsl:value-of select=&quot;$ParseOrderJSON/total&quot;/&gt;&lt;/amount&gt;&lt;/ProcessOrderInput&gt;&lt;/xsl:template&gt;&lt;/xsl:stylesheet&gt;"/></tibex:inputBindings>
+    <tibex:CallProcess subProcessName="orders.core.ProcessOrder"/>
+  </tibex:extActivity>
+</bpws:extensionActivity>
+              <bpws:extensionActivity>
+  <tibex:extActivity name="AuditSuccess" type="bw.generalactivities.callprocess">
+    <bpws:targets><bpws:target linkName="ProcessToAudit"/></bpws:targets>
+    <bpws:sources><bpws:source linkName="AuditToReply"/></bpws:sources>
+    <tibex:inputBindings><tibex:inputBinding expression="&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;&lt;xsl:stylesheet xmlns:xsl=&quot;http://www.w3.org/1999/XSL/Transform&quot; version=&quot;2.0&quot;&gt;&lt;xsl:template match=&quot;/&quot;&gt;&lt;AuditEvent&gt;&lt;orderId&gt;&lt;xsl:value-of select=&quot;$ProcessOrder/orderId&quot;/&gt;&lt;/orderId&gt;&lt;eventType&gt;&lt;xsl:value-of select=&quot;&quot;ORDER_CREATED&quot;&quot;/&gt;&lt;/eventType&gt;&lt;summary&gt;&lt;xsl:value-of select=&quot;$ProcessOrder/status&quot;/&gt;&lt;/summary&gt;&lt;/AuditEvent&gt;&lt;/xsl:template&gt;&lt;/xsl:stylesheet&gt;"/></tibex:inputBindings>
+    <tibex:CallProcess subProcessName="common.AuditLog" spawn="true"/>
+  </tibex:extActivity>
+</bpws:extensionActivity>
+              <bpws:reply name="ReplyOrderCreated" operation="createOrder" partnerLink="orders">
+                <bpws:targets><bpws:target linkName="AuditToReply"/></bpws:targets>
+              </bpws:reply>
+              <bpws:throw faultName="ns:ValidationFault" name="ThrowInvalidOrder">
+                <bpws:targets><bpws:target linkName="ValidateToReject"/></bpws:targets>
+              </bpws:throw>
+            </bpws:flow>
+          </bpws:scope>
+        </bpws:onMessage>
+      </bpws:pick>
+    </bpws:flow>
+  </bpws:scope>
+</bpws:process>

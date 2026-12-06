@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpws:process exitOnStandardFault="no" name="orders.core.ValidateOrder" suppressJoinFailure="yes"
+  targetNamespace="http://xmlns.acme.com/bw6/orders.core.ValidateOrder"
+  xmlns:bpws="http://docs.oasis-open.org/wsbpel/2.0/process/executable"
+  xmlns:sca-bpel="http://docs.oasis-open.org/ns/opencsa/sca-bpel/200801"
+  xmlns:tibex="http://www.tibco.com/bpel/2007/extensions"
+  xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <tibex:ProcessInfo callable="true" createdBy="architect" modifiers="public" productVersion="6.11.0 V12 2024-11-15" stateless="true"/>
+  <tibex:ProcessInterface context="" input="{http://acme.com/orders}ValidateInput" output="{http://acme.com/orders}ValidateOutput"/>
+  
+  <bpws:variables>
+    <bpws:variable name="ordersDb" sca-bpel:property="yes" sca-bpel:privateProperty="true" sca-bpel:sharedResourceType="{http://xsd.tns.tibco.com/amf/models/sharedresource/jdbc}JdbcDataSource" type="xsd:string"><bpws:from><bpws:literal>orders.OrdersDB</bpws:literal></bpws:from></bpws:variable>
+  </bpws:variables>
+  <bpws:scope name="scope">
+    <bpws:flow name="flow">
+      <bpws:links>
+        <bpws:link name="StartToCust" tibex:linkType="SUCCESS"/>
+        <bpws:link name="CustToMapper" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapperToEnd" tibex:linkType="SUCCESS"/>
+      </bpws:links>
+      <bpws:extensionActivity>
+  <tibex:receiveEvent createInstance="yes" name="Start" variable="Start">
+    <bpws:sources><bpws:source linkName="StartToCust"/></bpws:sources>
+    <tibex:eventSource><tibex:StartEvent/></tibex:eventSource>
+  </tibex:receiveEvent>
+</bpws:extensionActivity>
+      <bpws:extensionActivity>
+  <tibex:activityExtension name="LookupCustomer">
+    <bpws:targets><bpws:target linkName="StartToCust"/></bpws:targets>
+    <bpws:sources><bpws:source linkName="CustToMapper"/></bpws:sources>
+    <tibex:inputBindings><tibex:inputBinding expression="&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;&lt;xsl:stylesheet xmlns:xsl=&quot;http://www.w3.org/1999/XSL/Transform&quot; version=&quot;2.0&quot;&gt;&lt;xsl:template match=&quot;/&quot;&gt;&lt;jdbcQueryActivityInput&gt;&lt;customer_id&gt;&lt;xsl:value-of select=&quot;$Start/customerId&quot;/&gt;&lt;/customer_id&gt;&lt;/jdbcQueryActivityInput&gt;&lt;/xsl:template&gt;&lt;/xsl:stylesheet&gt;"/></tibex:inputBindings>
+    <tibex:config>
+      <bwext:BWActivity activityTypeID="bw.jdbc.JDBCQuery">
+        <activityConfig><properties name="config"><value sharedResourceProperty="ordersDb" sqlStatement="SELECT customer_id, credit_limit, status FROM customers WHERE customer_id = ?" timeout="10" maxRows="1"/></properties></activityConfig>
+      </bwext:BWActivity>
+    </tibex:config>
+  </tibex:activityExtension>
+</bpws:extensionActivity>
+      <bpws:extensionActivity>
+  <tibex:activityExtension name="EvaluateRules">
+    <bpws:targets><bpws:target linkName="CustToMapper"/></bpws:targets>
+    <bpws:sources><bpws:source linkName="MapperToEnd"/></bpws:sources>
+    <tibex:inputBindings><tibex:inputBinding expression="&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;&lt;xsl:stylesheet xmlns:xsl=&quot;http://www.w3.org/1999/XSL/Transform&quot; version=&quot;2.0&quot;&gt;&lt;xsl:template match=&quot;/&quot;&gt;&lt;ValidationResult&gt;&lt;isValid&gt;&lt;xsl:value-of select=&quot;$LookupCustomer/Record[1]/status = 'ACTIVE' and $Start/totalAmount &lt;= $LookupCustomer/Record[1]/credit_limit&quot;/&gt;&lt;/isValid&gt;&lt;orderId&gt;&lt;xsl:value-of select=&quot;concat(&quot;ORD-&quot;, current-dateTime())&quot;/&gt;&lt;/orderId&gt;&lt;/ValidationResult&gt;&lt;/xsl:template&gt;&lt;/xsl:stylesheet&gt;"/></tibex:inputBindings>
+    <tibex:config>
+      <bwext:BWActivity activityTypeID="bw.generalactivities.mapper">
+        <activityConfig><properties name="config"><value /></properties></activityConfig>
+      </bwext:BWActivity>
+    </tibex:config>
+  </tibex:activityExtension>
+</bpws:extensionActivity>
+      <bpws:extensionActivity>
+  <tibex:activityExtension name="End">
+    <bpws:targets><bpws:target linkName="MapperToEnd"/></bpws:targets>
+    <tibex:config><bwext:BWActivity activityTypeID="bw.internal.end"/></tibex:config>
+  </tibex:activityExtension>
+</bpws:extensionActivity>
+    </bpws:flow>
+  </bpws:scope>
+</bpws:process>

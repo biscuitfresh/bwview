@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jndi:namedResource xmlns:jndi="http://xsd.tns.tibco.com/amf/models/sharedresource/jndi"
+  xmlns:httpconnector="http://xsd.tns.tibco.com/bw/models/sharedresource/httpconnector"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  name="orders.HttpOrdersConnector" type="httpconnector:HttpConnectorConfiguration">
+  <jndi:configuration xsi:type="httpconnector:HttpConnectorConfiguration" host="0.0.0.0" port="8080"/>
+</jndi:namedResource>

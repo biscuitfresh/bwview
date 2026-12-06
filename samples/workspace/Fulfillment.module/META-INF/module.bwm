@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sca:composite xmlns:sca="http://docs.oasis-open.org/ns/opencsa/sca/200912"
+  xmlns:BW="http://tns.tibco.com/bw/model/core/bw"
+  xmlns:rest="http://xsd.tns.tibco.com/bw/models/binding/rest"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  name="Fulfillment.module" targetNamespace="http://tns.tibco.com/bw/composite/Fulfillment.module" version="1.0.0">
+  
+  <sca:property name="WAREHOUSE.DB.URL" type="XMLSchema:string" publicAccess="true"/>
+  
+</sca:composite>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sca:composite xmlns:sca="http://docs.oasis-open.org/ns/opencsa/sca/200912"
+  xmlns:BW="http://tns.tibco.com/bw/model/core/bw"
+  xmlns:rest="http://xsd.tns.tibco.com/bw/models/binding/rest"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  name="Common.sharedmodule" targetNamespace="http://tns.tibco.com/bw/composite/Common.sharedmodule" version="1.0.0">
+  
+  <sca:property name="AUDIT.LOG.LEVEL" type="XMLSchema:string" publicAccess="true"/>
+  <sca:property name="DB.URL" type="XMLSchema:string" publicAccess="true"/>
+  
+</sca:composite>

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpws:process exitOnStandardFault="no" name="common.FormatError" suppressJoinFailure="yes"
+  targetNamespace="http://xmlns.acme.com/bw6/common.FormatError"
+  xmlns:bpws="http://docs.oasis-open.org/wsbpel/2.0/process/executable"
+  xmlns:sca-bpel="http://docs.oasis-open.org/ns/opencsa/sca-bpel/200801"
+  xmlns:tibex="http://www.tibco.com/bpel/2007/extensions"
+  xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <tibex:ProcessInfo callable="true" createdBy="architect" modifiers="public" productVersion="6.11.0 V12 2024-11-15" stateless="true"/>
+  <tibex:ProcessInterface context="" input="{http://acme.com/common}ErrorInput" output="{http://acme.com/common}ErrorResponse"/>
+  
+  <bpws:variables>
+    
+  </bpws:variables>
+  <bpws:scope name="scope">
+    <bpws:flow name="flow">
+      <bpws:links>
+        <bpws:link name="StartToLog" tibex:linkType="SUCCESS"/>
+        <bpws:link name="LogToRender" tibex:linkType="SUCCESS"/>
+        <bpws:link name="RenderToEnd" tibex:linkType="SUCCESS"/>
+      </bpws:links>
+      <bpws:extensionActivity>
+  <tibex:receiveEvent createInstance="yes" name="Start" variable="Start">
+    <bpws:sources><bpws:source linkName="StartToLog"/></bpws:sources>
+    <tibex:eventSource><tibex:StartEvent/></tibex:eventSource>
+  </tibex:receiveEvent>
+</bpws:extensionActivity>
+      <bpws:extensionActivity>
+  <tibex:activityExtension name="LogError">
+    <bpws:targets><bpws:target linkName="StartToLog"/></bpws:targets>
+    <bpws:sources><bpws:source linkName="LogToRender"/></bpws:sources>
+    
+    <tibex:config>
+      <bwext:BWActivity activityTypeID="bw.generalactivities.log">
+        <activityConfig><properties name="config"><value role="Error"/></properties></activityConfig>
+      </bwext:BWActivity>
+    </tibex:config>
+  </tibex:activityExtension>
+</bpws:extensionActivity>
+      <bpws:extensionActivity>
+  <tibex:activityExtension name="RenderErrorJSON">
+    <bpws:targets><bpws:target linkName="LogToRender"/></bpws:targets>
+    <bpws:sources><bpws:source linkName="RenderToEnd"/></bpws:sources>
+    <tibex:inputBindings><tibex:inputBinding expression="&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;&lt;xsl:stylesheet xmlns:xsl=&quot;http://www.w3.org/1999/XSL/Transform&quot; version=&quot;2.0&quot;&gt;&lt;xsl:template match=&quot;/&quot;&gt;&lt;ErrorPayload&gt;&lt;code&gt;&lt;xsl:value-of select=&quot;$Start/faultCode&quot;/&gt;&lt;/code&gt;&lt;message&gt;&lt;xsl:value-of select=&quot;$Start/faultMessage&quot;/&gt;&lt;/message&gt;&lt;correlationId&gt;&lt;xsl:value-of select=&quot;$_processContext/JobId&quot;/&gt;&lt;/correlationId&gt;&lt;/ErrorPayload&gt;&lt;/xsl:template&gt;&lt;/xsl:stylesheet&gt;"/></tibex:inputBindings>
+    <tibex:config>
+      <bwext:BWActivity activityTypeID="bw.restjson.JsonRender">
+        <activityConfig><properties name="config"><value /></properties></activityConfig>
+      </bwext:BWActivity>
+    </tibex:config>
+  </tibex:activityExtension>
+</bpws:extensionActivity>
+      <bpws:extensionActivity>
+  <tibex:activityExtension name="End">
+    <bpws:targets><bpws:target linkName="RenderToEnd"/></bpws:targets>
+    <tibex:config><bwext:BWActivity activityTypeID="bw.internal.end"/></tibex:config>
+  </tibex:activityExtension>
+</bpws:extensionActivity>
+    </bpws:flow>
+  </bpws:scope>
+</bpws:process>

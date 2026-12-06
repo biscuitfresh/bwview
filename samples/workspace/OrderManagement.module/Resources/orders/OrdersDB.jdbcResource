@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jndi:namedResource xmlns:jndi="http://xsd.tns.tibco.com/amf/models/sharedresource/jndi"
+  xmlns:jdbc="http://xsd.tns.tibco.com/amf/models/sharedresource/jdbc"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  name="orders.OrdersDB" type="jdbc:JdbcDataSource">
+  <jndi:configuration xsi:type="jdbc:JdbcDataSource" username="orders_app">
+    <connectionConfig xsi:type="jdbc:NonXaConnection" jdbcDriver="org.postgresql.Driver" dbURL="jdbc:postgresql://orders-pg.internal:5432/orders">
+      <substitutionBindings template="dbURL" propName="ORDERS.DB.URL"/>
+    </connectionConfig>
+  </jndi:configuration>
+</jndi:namedResource>

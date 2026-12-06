@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpws:process exitOnStandardFault="no" name="orders.payment.ChargePayment" suppressJoinFailure="yes"
+  targetNamespace="http://xmlns.acme.com/bw6/orders.payment.ChargePayment"
+  xmlns:bpws="http://docs.oasis-open.org/wsbpel/2.0/process/executable"
+  xmlns:sca-bpel="http://docs.oasis-open.org/ns/opencsa/sca-bpel/200801"
+  xmlns:tibex="http://www.tibco.com/bpel/2007/extensions"
+  xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <tibex:ProcessInfo callable="true" createdBy="architect" modifiers="public" productVersion="6.11.0 V12 2024-11-15" stateless="true"/>
+  <tibex:ProcessInterface context="" input="{http://acme.com/payment}ChargeRequest" output="{http://acme.com/payment}ChargeReceipt"/>
+  
+  <bpws:variables>
+    <bpws:variable name="payClient" sca-bpel:property="yes" sca-bpel:privateProperty="true" sca-bpel:sharedResourceType="{http://xsd.tns.tibco.com/bw/models/sharedresource/httpclient}HttpClientConfiguration" type="xsd:string"><bpws:from><bpws:literal>orders.PaymentClient</bpws:literal></bpws:from></bpws:variable>
+  </bpws:variables>
+  <bpws:scope name="scope">
+    <bpws:flow name="flow">
+      <bpws:links>
+        <bpws:link name="StartToRender" tibex:linkType="SUCCESS"/>
+        <bpws:link name="RenderToHttp" tibex:linkType="SUCCESS"/>
+        <bpws:link name="HttpToParse" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ParseToAudit" tibex:linkType="SUCCESS"/>
+        <bpws:link name="AuditToEnd" tibex:linkType="SUCCESS"/>
+      </bpws:links>
+      <bpws:extensionActivity>
+  <tibex:receiveEvent createInstance="yes" name="Start" variable="Start">
+    <bpws:sources><bpws:source linkName="StartToRender"/></bpws:sources>
+    <tibex:eventSource><tibex:StartEvent/></tibex:eventSource>
+  </tibex:receiveEvent>
+</bpws:extensionActivity>
+      <bpws:extensionActivity>
+  <tibex:activityExtension name="RenderChargeJSON">
+    <bpws:targets><bpws:target linkName="StartToRender"/></bpws:targets>
+    <bpws:sources><bpws:source linkName="RenderToHttp"/></bpws:sources>
+    
+    <tibex:config>
+      <bwext:BWActivity activityTypeID="bw.restjson.JsonRender">
+        <activityConfig><properties name="config"><value /></properties></activityConfig>
+      </bwext:BWActivity>
+    </tibex:config>
+  </tibex:activityExtension>
+</bpws:extensionActivity>
+      <bpws:extensionActivity>
+  <tibex:activityExtension name="PostPaymentGateway">
+    <bpws:targets><bpws:target linkName="RenderToHttp"/></bpws:targets>
+    <bpws:sources><bpws:source linkName="HttpToParse"/></bpws:sources>
+    
+    <tibex:config>
+      <bwext:BWActivity activityTypeID="bw.http.sendHTTPRequest">
+        <activityConfig><properties name="config"><value sharedResourceProperty="payClient" endpointUri="/v2/charges" method="POST"/></properties></activityConfig>
+      </bwext:BWActivity>
+    </tibex:config>
+  </tibex:activityExtension>
+</bpws:extensionActivity>
+      <bpws:extensionActivity>
+  <tibex:activityExtension name="ParseReceipt">
+    <bpws:targets><bpws:target linkName="HttpToParse"/></bpws:targets>
+    <bpws:sources><bpws:source linkName="ParseToAudit"/></bpws:sources>
+    
+    <tibex:config>
+      <bwext:BWActivity activityTypeID="bw.restjson.JsonParser">
+        <activityConfig><properties name="config"><value /></properties></activityConfig>
+      </bwext:BWActivity>
+    </tibex:config>
+  </tibex:activityExtension>
+</bpws:extensionActivity>
+      <bpws:extensionActivity>
+  <tibex:extActivity name="AuditPayment" type="bw.generalactivities.callprocess">
+    <bpws:targets><bpws:target linkName="ParseToAudit"/></bpws:targets>
+    <bpws:sources><bpws:source linkName="AuditToEnd"/></bpws:sources>
+    
+    <tibex:CallProcess subProcessName="common.AuditLog"/>
+  </tibex:extActivity>
+</bpws:extensionActivity>
+      <bpws:extensionActivity>
+  <tibex:activityExtension name="End">
+    <bpws:targets><bpws:target linkName="AuditToEnd"/></bpws:targets>
+    <tibex:config><bwext:BWActivity activityTypeID="bw.internal.end"/></tibex:config>
+  </tibex:activityExtension>
+</bpws:extensionActivity>
+    </bpws:flow>
+  </bpws:scope>
+</bpws:process>

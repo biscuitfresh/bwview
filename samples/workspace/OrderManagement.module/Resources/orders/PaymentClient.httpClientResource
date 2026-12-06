@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jndi:namedResource xmlns:jndi="http://xsd.tns.tibco.com/amf/models/sharedresource/jndi"
+  xmlns:httpclient="http://xsd.tns.tibco.com/bw/models/sharedresource/httpclient"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  name="orders.PaymentClient" type="httpclient:HttpClientConfiguration">
+  <jndi:configuration xsi:type="httpclient:HttpClientConfiguration" host="payments.acme.internal" port="8443" timeout="10000">
+    <substitutionBindings template="host" propName="PAYMENT.GATEWAY.HOST"/>
+  </jndi:configuration>
+</jndi:namedResource>

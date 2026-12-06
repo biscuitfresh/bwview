@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sca:composite xmlns:sca="http://docs.oasis-open.org/ns/opencsa/sca/200912"
+  xmlns:BW="http://tns.tibco.com/bw/model/core/bw"
+  xmlns:rest="http://xsd.tns.tibco.com/bw/models/binding/rest"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  name="OrderManagement.module" targetNamespace="http://tns.tibco.com/bw/composite/OrderManagement.module" version="1.0.0">
+  <sca:service name="orders" promote="ComponentOrderApi/orders">
+    <sca:binding xsi:type="rest:RestServiceBinding" name="RestService" path="/api/v1/orders" connector="orders.HttpOrdersConnector">
+      <operation operationName="createOrder" httpMethod="POST" nickname="post-orders"/>
+    </sca:binding>
+  </sca:service>
+  <sca:property name="ORDERS.DB.URL" type="XMLSchema:string" publicAccess="true"/>
+  <sca:property name="PAYMENT.GATEWAY.HOST" type="XMLSchema:string" publicAccess="true"/>
+  <sca:component name="ComponentOrderApi" version="1.0.0">
+    <sca:implementation xsi:type="BW:BWComponentImplementation" processName="orders.api.OrderService"/>
+  </sca:component>
+</sca:composite>
