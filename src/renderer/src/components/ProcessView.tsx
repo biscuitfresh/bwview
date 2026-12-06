@@ -68,6 +68,7 @@ function ProcessCanvas({ proc, focusNode }: { proc: ProcessDef; focusNode?: stri
   const select = useStore((s) => s.select)
   const navigate = useStore((s) => s.navigate)
   const idx = useStore((s) => s.index)
+  const theme = useStore((s) => s.theme)
 
   const [rawNodes, setRawNodes] = useState<Node[]>([])
   const [rawEdges, setRawEdges] = useState<Edge[]>([])
@@ -189,17 +190,17 @@ function ProcessCanvas({ proc, focusNode }: { proc: ProcessDef; focusNode?: stri
         maxZoom={2.2}
         proOptions={{ hideAttribution: true }}
       >
-        <Background color="#1e293b" gap={22} size={1.2} />
+        <Background color={theme === 'dark' ? '#232730' : '#d4d8e0'} gap={20} size={1} />
         <Controls showInteractive={false} />
         <MiniMap
           pannable
           zoomable
           nodeColor={(n) => {
-            if (n.type === 'groupNode') return 'rgba(148,163,184,0.16)'
+            if (n.type === 'groupNode') return theme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)'
             const cat = (n.data as { node?: { category?: keyof typeof CATEGORY_STYLE } })?.node?.category ?? 'other'
-            return CATEGORY_STYLE[cat]?.color ?? '#64748b'
+            return CATEGORY_STYLE[cat]?.color ?? '#71717a'
           }}
-          maskColor="rgba(8, 12, 20, 0.72)"
+          maskColor={theme === 'dark' ? 'rgba(10, 11, 13, 0.72)' : 'rgba(244, 245, 247, 0.72)'}
         />
 
         <Panel position="top-left" className="bw-panel-row">

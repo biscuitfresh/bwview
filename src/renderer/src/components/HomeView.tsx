@@ -41,26 +41,27 @@ export function WelcomeView({
 
   return (
     <div className="bw-welcome">
-      <div className="bw-welcome-glow" />
       <div className="bw-welcome-card">
-        <div className="bw-welcome-logo">
-          <Workflow size={28} />
+        <div className="bw-welcome-head">
+          <div className="bw-welcome-logo">BW</div>
+          <div>
+            <h1>BW View</h1>
+            <div className="bw-welcome-tag">TIBCO BusinessWorks 6.11 · Process Explorer</div>
+          </div>
         </div>
-        <h1>BW View</h1>
         <p className="bw-welcome-sub">
-          A fast, visual explorer for <strong>TIBCO BusinessWorks 6.11</strong> workspaces. Inspect
-          processes, trace data mappings, and click straight through linked subprocesses across modules.
+          Inspect `.bwp` process schematics, trace XSLT data mappings and SQL queries, and click
+          directly through linked subprocesses across modules.
         </p>
 
-        <div className="bw-welcome-actions" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <div className="bw-welcome-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="bw-btn-primary" onClick={onPick}>
-            <FolderOpen size={16} />
-            Open BusinessWorks Workspace
+            <FolderOpen size={14} />
+            Open Workspace Folder
           </button>
           {sample && (
-            <button className="bw-btn-sm" style={{ padding: '10px 16px', fontSize: 13 }} onClick={() => onOpenPath(sample)}>
-              <Sparkles size={15} />
-              Try Sample BW 6.11 Workspace
+            <button className="bw-btn-sm" style={{ padding: '8px 13px' }} onClick={() => onOpenPath(sample)}>
+              Load Sample BW 6.11 Workspace
             </button>
           )}
         </div>
@@ -144,41 +145,26 @@ export function HomeView() {
         </button>
       </div>
 
-      <div className="bw-stats-grid">
-        <div className="bw-stat-card">
-          <div className="bw-stat-icon blue"><Layers size={18} /></div>
-          <div>
-            <div className="bw-stat-val">{ws.modules.length}</div>
-            <div className="bw-stat-lbl">Modules</div>
-          </div>
+      <div className="bw-telemetry">
+        <div className="bw-tele-cell">
+          <span className="bw-tele-lbl">Modules</span>
+          <span className="bw-tele-val">{ws.modules.length}</span>
         </div>
-        <div className="bw-stat-card">
-          <div className="bw-stat-icon purple"><Workflow size={18} /></div>
-          <div>
-            <div className="bw-stat-val">{ws.processes.length}</div>
-            <div className="bw-stat-lbl">Processes</div>
-          </div>
+        <div className="bw-tele-cell">
+          <span className="bw-tele-lbl">Processes</span>
+          <span className="bw-tele-val">{ws.processes.length}</span>
         </div>
-        <div className="bw-stat-card">
-          <div className="bw-stat-icon cyan"><Network size={18} /></div>
-          <div>
-            <div className="bw-stat-val">{ws.calls.length}</div>
-            <div className="bw-stat-lbl">Process Links</div>
-          </div>
+        <div className="bw-tele-cell">
+          <span className="bw-tele-lbl">Process Links</span>
+          <span className="bw-tele-val">{ws.calls.length}</span>
         </div>
-        <div className="bw-stat-card">
-          <div className="bw-stat-icon amber"><Database size={18} /></div>
-          <div>
-            <div className="bw-stat-val">{ws.resources.length}</div>
-            <div className="bw-stat-lbl">Shared Resources</div>
-          </div>
+        <div className="bw-tele-cell">
+          <span className="bw-tele-lbl">Shared Resources</span>
+          <span className="bw-tele-val">{ws.resources.length}</span>
         </div>
-        <div className="bw-stat-card">
-          <div className="bw-stat-icon emerald"><Sparkles size={18} /></div>
-          <div>
-            <div className="bw-stat-val">{idx.totalActivities}</div>
-            <div className="bw-stat-lbl">Activities</div>
-          </div>
+        <div className="bw-tele-cell">
+          <span className="bw-tele-lbl">Activities</span>
+          <span className="bw-tele-val">{idx.totalActivities}</span>
         </div>
       </div>
 

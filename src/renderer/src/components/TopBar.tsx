@@ -3,12 +3,13 @@ import {
   ArrowRight,
   FolderOpen,
   Home,
+  Moon,
   Network,
   PanelLeft,
   PanelRight,
   RefreshCw,
   Search,
-  Workflow
+  Sun
 } from 'lucide-react'
 import { useStore } from '../store'
 
@@ -25,12 +26,14 @@ export function TopBar({ onPick, onReload }: { onPick: () => void; onReload: () 
   const toggleSidebar = useStore((s) => s.toggleSidebar)
   const inspectorOpen = useStore((s) => s.inspectorOpen)
   const toggleInspector = useStore((s) => s.toggleInspector)
+  const theme = useStore((s) => s.theme)
+  const toggleTheme = useStore((s) => s.toggleTheme)
 
   return (
     <header className="bw-topbar">
       <div className="bw-topbar-left">
         <button className="bw-brand" onClick={() => ws && navigate({ view: 'home' })} title="Overview">
-          <Workflow size={17} />
+          <span className="bw-brand-mark">BW</span>
           <span>BW View</span>
         </button>
 
@@ -88,6 +91,9 @@ export function TopBar({ onPick, onReload }: { onPick: () => void; onReload: () 
             </button>
           </>
         )}
+        <button className="bw-icon-btn" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
+          {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+        </button>
         <button className="bw-icon-btn" onClick={onPick} title="Open workspace folder">
           <FolderOpen size={15} />
         </button>

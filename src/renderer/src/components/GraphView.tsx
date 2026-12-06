@@ -34,6 +34,7 @@ function GraphCanvas({ focus }: { focus?: string }) {
   const setGraph = useStore((s) => s.setGraph)
   const select = useStore((s) => s.select)
   const navigate = useStore((s) => s.navigate)
+  const theme = useStore((s) => s.theme)
 
   const [nodes, setNodes] = useState<Node[]>([])
   const [edges, setEdges] = useState<Edge[]>([])
@@ -50,7 +51,7 @@ function GraphCanvas({ focus }: { focus?: string }) {
       setEdges(
         res.edges.map((e) =>
           e.type === 'callGraphEdge'
-            ? { ...e, markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: '#818cf8' } }
+            ? { ...e, markerEnd: { type: MarkerType.ArrowClosed, width: 15, height: 15, color: '#14b8a6' } }
             : e
         )
       )
@@ -100,17 +101,17 @@ function GraphCanvas({ focus }: { focus?: string }) {
         maxZoom={2}
         proOptions={{ hideAttribution: true }}
       >
-        <Background color="#1e293b" gap={24} size={1.2} />
+        <Background color={theme === 'dark' ? '#232730' : '#d4d8e0'} gap={20} size={1} />
         <Controls showInteractive={false} />
         <MiniMap
           pannable
           zoomable
           nodeColor={(n) => {
-            if (n.type === 'moduleGroupNode') return 'rgba(96,165,250,0.14)'
-            if (n.type === 'resourceGraphNode') return '#fb923c'
-            return '#818cf8'
+            if (n.type === 'moduleGroupNode') return theme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)'
+            if (n.type === 'resourceGraphNode') return '#f97316'
+            return '#14b8a6'
           }}
-          maskColor="rgba(8, 12, 20, 0.72)"
+          maskColor={theme === 'dark' ? 'rgba(10, 11, 13, 0.72)' : 'rgba(244, 245, 247, 0.72)'}
         />
 
         <Panel position="top-left" className="bw-panel-row">

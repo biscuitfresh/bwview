@@ -15,6 +15,7 @@ export function App() {
   const selection = useStore((s) => s.selection)
   const sidebarOpen = useStore((s) => s.sidebarOpen)
   const inspectorOpen = useStore((s) => s.inspectorOpen)
+  const theme = useStore((s) => s.theme)
   const toast = useStore((s) => s.toast)
 
   const setWorkspace = useStore((s) => s.setWorkspace)
@@ -109,7 +110,7 @@ export function App() {
   }, [setPalette, back, forward])
 
   return (
-    <div className="bw-app">
+    <div className="bw-app" data-theme={theme}>
       <TopBar onPick={pickWorkspace} onReload={reload} />
 
       {!ws || !idx ? (

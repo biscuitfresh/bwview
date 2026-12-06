@@ -36,6 +36,7 @@ interface State {
   sidebarOpen: boolean
   direction: 'RIGHT' | 'DOWN'
   traceMode: boolean
+  theme: 'dark' | 'light'
   graph: GraphSettings
   toast: string | null
 
@@ -51,6 +52,7 @@ interface State {
   toggleSidebar: () => void
   setDirection: (d: 'RIGHT' | 'DOWN') => void
   setTraceMode: (b: boolean) => void
+  toggleTheme: () => void
   setGraph: (g: Partial<GraphSettings>) => void
   showToast: (t: string) => void
   closeWorkspace: () => void
@@ -72,6 +74,7 @@ export const useStore = create<State>((set, get) => ({
   sidebarOpen: true,
   direction: 'RIGHT',
   traceMode: true,
+  theme: (typeof localStorage !== 'undefined' && localStorage.getItem('bwview-theme') === 'light' ? 'light' : 'dark'),
   graph: { showResources: false, showEntryPoints: true, groupByModule: true, depth: 99 },
   toast: null,
 
@@ -114,6 +117,15 @@ export const useStore = create<State>((set, get) => ({
   toggleSidebar: () => set({ sidebarOpen: !get().sidebarOpen }),
   setDirection: (direction) => set({ direction }),
   setTraceMode: (traceMode) => set({ traceMode }),
+  toggleTheme: () => {
+    const next = get().theme === 'dark' ? 'light' : 'dark'
+    try {
+      localStorage.setItem('bwview-theme', next)
+    } catch {
+      /* ignore */
+    }
+    set({ theme: next })
+  },
   setGraph: (g) => set({ graph: { ...get().graph, ...g } }),
   showToast: (toast) => {
     set({ toast })

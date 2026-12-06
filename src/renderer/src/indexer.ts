@@ -19,7 +19,7 @@ export interface WorkspaceIndex {
   moduleColor: Map<string, string>
 }
 
-const MODULE_PALETTE = ['#60a5fa', '#a78bfa', '#34d399', '#f472b6', '#fbbf24', '#22d3ee', '#fb7185', '#a3e635', '#c084fc', '#f97316']
+const MODULE_PALETTE = ['#2dd4bf', '#f59e0b', '#38bdf8', '#fb7185', '#a3e635', '#fb923c', '#94a3b8', '#34d399']
 
 export function buildIndex(ws: Workspace): WorkspaceIndex {
   const procs = new Map(ws.processes.map((p) => [p.id, p]))

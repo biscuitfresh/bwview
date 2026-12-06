@@ -36,7 +36,7 @@ export const TransitionEdge = memo(function TransitionEdge({
     borderRadius: 12
   })
 
-  const stroke = selected ? '#38bdf8' : d.highlighted ? '#a78bfa' : st.color
+  const stroke = selected ? '#14b8a6' : d.highlighted ? '#14b8a6' : st.color
   const opacity = d.dimmed ? 0.18 : 1
   const dashed = kind === 'otherwise' || kind === 'implicit' || kind === 'error'
   const labelText =

@@ -155,7 +155,7 @@ export const CallGraphEdge = memo(function CallGraphEdge({
   })
   const broken = call && !call.resolved
   const spawn = call?.spawn
-  const stroke = selected ? '#38bdf8' : broken ? '#f87171' : spawn ? '#c084fc' : '#818cf8'
+  const stroke = selected ? '#0ea5e9' : broken ? '#ef4444' : spawn ? '#f59e0b' : '#14b8a6'
 
   return (
     <>
