@@ -110,9 +110,41 @@ function pickViaFileInput(): Promise<{ name: string; files: Map<string, string> 
   })
 }
 
+interface WailsPayload {
+  root: string
+  files: Record<string, string>
+}
+
+interface WailsApp {
+  PickWorkspace: () => Promise<WailsPayload | null>
+  OpenWorkspace: (root: string) => Promise<WailsPayload>
+  Reload: () => Promise<WailsPayload | null>
+  Recent: () => Promise<string[]>
+  RemoveRecent: (root: string) => Promise<void>
+  ReadFile: (rel: string) => Promise<string>
+  RevealInFolder: (rel: string) => Promise<void>
+}
+
+function getWailsApp(): WailsApp | undefined {
+  return (window as unknown as { go?: { main?: { App?: WailsApp } } }).go?.main?.App
+}
+
+function payloadToWorkspace(p: WailsPayload): Workspace {
+  const map = new Map<string, string>(Object.entries(p.files ?? {}))
+  currentHandle = null
+  currentFiles = map
+  currentRootName = p.root
+  return parseWorkspaceFiles(p.root, map)
+}
+
 export function installWebApi(): void {
   const api: BwApi = {
     async pickWorkspace() {
+      const wails = getWailsApp()
+      if (wails) {
+        const res = await wails.PickWorkspace()
+        return res ? payloadToWorkspace(res) : null
+      }
       const showPicker = (window as unknown as { showDirectoryPicker?: () => Promise<FileSystemDirectoryHandle> })
         .showDirectoryPicker
       if (typeof showPicker === 'function') {
@@ -143,10 +175,20 @@ export function installWebApi(): void {
         currentRootName = 'BW 6.11 Sample Workspace'
         return parseWorkspaceFiles(currentRootName, currentFiles)
       }
+      const wails = getWailsApp()
+      if (wails) {
+        const res = await wails.OpenWorkspace(root)
+        return payloadToWorkspace(res)
+      }
       throw new Error('Select a workspace folder using Open Workspace Folder')
     },
 
     async reload() {
+      const wails = getWailsApp()
+      if (wails && currentRootName && currentRootName !== 'BW 6.11 Sample Workspace') {
+        const res = await wails.Reload()
+        return res ? payloadToWorkspace(res) : null
+      }
       if (currentHandle) {
         const files = await readDirectoryHandle(currentHandle)
         currentFiles = files
@@ -159,21 +201,26 @@ export function installWebApi(): void {
     },
 
     async recent() {
-      return []
+      const wails = getWailsApp()
+      return wails ? (await wails.Recent()) ?? [] : []
     },
 
-    async removeRecent() {
-      /* no-op in static web mode */
+    async removeRecent(root: string) {
+      const wails = getWailsApp()
+      if (wails) await wails.RemoveRecent(root)
     },
 
     async readFile(file: string) {
       const text = currentFiles.get(file)
-      if (text == null) throw new Error(`File not loaded: ${file}`)
-      return text
+      if (text != null) return text
+      const wails = getWailsApp()
+      if (wails) return wails.ReadFile(file)
+      throw new Error(`File not loaded: ${file}`)
     },
 
-    async reveal() {
-      /* browser cannot open OS file explorer */
+    async reveal(file: string) {
+      const wails = getWailsApp()
+      if (wails) await wails.RevealInFolder(file)
     },
 
     async openExternal() {
