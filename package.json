@@ -62,12 +62,17 @@
       "artifactName": "BW-View-${version}-mac-${arch}.${ext}"
     }
   },
+  "overrides": {
+    "tar": "^8.1.4",
+    "glob": "^15.0.2",
+    "minimatch": "^11.0.10"
+  },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.12",
     "@xyflow/react": "^13.0.3",
     "chokidar": "^6.0.0",
     "elkjs": "^0.12.2",
-    "lucide-react": "^1.87.0",
+    "lucide-react": "^1.88.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"
