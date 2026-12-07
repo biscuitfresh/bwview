@@ -3,7 +3,7 @@ name: Build Native Desktop (Wails)
 on:
   push:
     branches:
-      - 'exp/wails-native'
+      - 'master'
     tags:
       - 'v*'
   workflow_dispatch:

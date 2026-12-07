@@ -9,6 +9,7 @@ setNodeDomParser(DOMParser as unknown as new (opts?: unknown) => globalThis.DOMP
 
 function loadDirFromDisk(root: string) {
   const files = new Map<string, string>()
+  if (!fs.existsSync(root)) return parseWorkspaceFiles(path.basename(root), files)
   const walk = (dir: string, depth: number) => {
     if (depth > 14) return
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
