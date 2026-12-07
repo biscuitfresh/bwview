@@ -1,4 +1,4 @@
-import type { ActivityCategory } from '../../shared/model'
+import type { ActivityCategory } from '../shared/model'
 
 // Friendly names for the BW 6.x palette. Anything not listed falls back to a
 // heuristic based on the activity type id (bw.<palette>.<Activity>).

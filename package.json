@@ -1,78 +1,25 @@
 {
   "name": "bwview",
-  "productName": "BW View",
-  "version": "0.1.0",
-  "description": "Visual explorer for TIBCO BusinessWorks 6 processes",
-  "main": "./out/main/index.js",
+  "version": "0.2.0",
+  "description": "Visual web explorer for TIBCO BusinessWorks 6.11 processes",
   "author": "Blake <blake@bwview.local>",
   "license": "UNLICENSED",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "electron-vite dev -- --no-sandbox",
-    "build": "electron-vite build",
-    "start": "electron-vite preview -- --no-sandbox",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "dev": "vite --open",
+    "build": "vite build",
+    "start": "vite build && vite preview --open",
+    "preview": "vite preview --open",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "samples": "node samples/generate.mjs",
-    "dist": "electron-vite build && npx --yes electron-builder@26.18.0 --publish never",
-    "dist:linux": "electron-vite build && npx --yes electron-builder@26.18.0 --linux --publish never",
-    "dist:win": "electron-vite build && npx --yes electron-builder@26.18.0 --win --publish never",
-    "dist:mac": "electron-vite build && npx --yes electron-builder@26.18.0 --mac --publish never"
-  },
-  "build": {
-    "appId": "dev.blake.bwview",
-    "productName": "BW View",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "out/**/*"
-    ],
-    "extraResources": [
-      {
-        "from": "samples/workspace",
-        "to": "samples/workspace"
-      }
-    ],
-    "linux": {
-      "target": [
-        "AppImage",
-        "deb"
-      ],
-      "category": "Development",
-      "artifactName": "BW-View-${version}-linux-${arch}.${ext}"
-    },
-    "win": {
-      "target": [
-        "nsis",
-        "portable"
-      ]
-    },
-    "nsis": {
-      "artifactName": "BW-View-${version}-win-${arch}-setup.${ext}"
-    },
-    "portable": {
-      "artifactName": "BW-View-${version}-win-${arch}-portable.${ext}"
-    },
-    "mac": {
-      "target": [
-        "dmg"
-      ],
-      "category": "public.app-category.developer-tools",
-      "artifactName": "BW-View-${version}-mac-${arch}.${ext}"
-    }
+    "samples": "node samples/generate.mjs"
   },
   "overrides": {
-    "baseline-browser-mapping": "2.11.40",
-    "caniuse-lite": "1.0.30001828",
-    "electron-to-chromium": "1.5.495",
-    "@types/d3-selection": "3.0.13",
-    "undici": "7.30.2"
+    "@types/d3-selection": "3.0.13"
   },
   "dependencies": {
-    "@xmldom/xmldom": "^0.9.12",
     "@xyflow/react": "^13.0.3",
-    "chokidar": "^6.0.0",
     "elkjs": "^0.12.2",
     "lucide-react": "1.81.0",
     "react": "^19.3.1",
@@ -84,8 +31,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "electron": "45.5.0",
-    "electron-vite": "^6.0.0",
+    "@xmldom/xmldom": "^0.9.12",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"

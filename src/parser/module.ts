@@ -1,10 +1,7 @@
-import * as fs from 'node:fs'
-import * as path from 'node:path'
-import type { BwModule, ModuleKind, ModuleService, SharedResource } from '../../shared/model'
+import type { BwModule, ModuleKind, ModuleService, SharedResource } from '../shared/model'
 import { at, attrs, desc, kid, kids, ln, parseXml } from './xml'
 
 export function parseManifest(text: string): Record<string, string> {
-  // MANIFEST.MF: "Key: value" with continuation lines starting with a single space.
   const out: Record<string, string> = {}
   let last = ''
   for (const raw of text.split(/\r?\n/)) {
@@ -20,15 +17,33 @@ export function parseManifest(text: string): Record<string, string> {
   return out
 }
 
-export function readModuleInfo(dir: string, root: string): BwModule | undefined {
-  const mfPath = path.join(dir, 'META-INF', 'MANIFEST.MF')
-  if (!fs.existsSync(mfPath)) return undefined
-  const mf = parseManifest(fs.readFileSync(mfPath, 'utf8'))
+function basename(p: string, ext = ''): string {
+  const clean = p.replace(/\\/g, '/').replace(/\/+$/, '')
+  const b = clean.slice(clean.lastIndexOf('/') + 1)
+  return ext && b.endsWith(ext) ? b.slice(0, -ext.length) : b
+}
+
+function extname(p: string): string {
+  const b = basename(p)
+  const i = b.lastIndexOf('.')
+  return i > 0 ? b.slice(i) : ''
+}
+
+export function buildModuleInfo(
+  relDir: string,
+  rootName: string,
+  manifestText: string,
+  hasProcessesDir: boolean,
+  bwmText?: string
+): BwModule | undefined {
+  const mf = parseManifest(manifestText)
   let kind: ModuleKind = 'unknown'
   if (mf['TIBCO-BW-ApplicationModule']) kind = 'application'
   else if (mf['TIBCO-BW-SharedModule']) kind = 'shared'
-  else if (!fs.existsSync(path.join(dir, 'Processes'))) return undefined // application/deployment project, not a module
-  const id = (mf['Bundle-SymbolicName'] || path.basename(dir)).split(';')[0].trim()
+  else if (!hasProcessesDir) return undefined
+
+  const folderName = relDir === '.' ? rootName : basename(relDir)
+  const id = (mf['Bundle-SymbolicName'] || folderName).split(';')[0].trim()
   const requires = (mf['Require-Capability'] || '')
     .split(/,(?=\s*com\.)/)
     .map((s) => s.match(/name=([^)]+)\)/)?.[1])
@@ -38,8 +53,8 @@ export function readModuleInfo(dir: string, root: string): BwModule | undefined 
     id,
     name: mf['Bundle-Name']?.replace(/ Module$/, '') || id,
     kind,
-    path: dir,
-    relPath: path.relative(root, dir) || '.',
+    path: relDir,
+    relPath: relDir,
     version: mf['Bundle-Version'],
     bwVersion: mf['TIBCO-BW-Version'],
     edition: mf['TIBCO-BW-Edition'],
@@ -50,11 +65,9 @@ export function readModuleInfo(dir: string, root: string): BwModule | undefined 
     resourceIds: [],
     requires
   }
-  const bwmRel = mf['TIBCO-BW-ApplicationModule'] || mf['TIBCO-BW-SharedModule'] || 'META-INF/module.bwm'
-  const bwm = path.join(dir, bwmRel)
-  if (fs.existsSync(bwm)) {
+  if (bwmText) {
     try {
-      parseBwm(fs.readFileSync(bwm, 'utf8'), mod)
+      parseBwm(bwmText, mod)
     } catch {
       /* ignore malformed composite */
     }
@@ -121,28 +134,30 @@ const RESOURCE_LABELS: Record<string, string> = {
 }
 
 export function isResourceFile(file: string): boolean {
-  const ext = path.extname(file).slice(1)
+  const ext = extname(file).slice(1)
   return !!ext && (ext in RESOURCE_LABELS || /Resource$|Provider$/.test(ext))
 }
 
-export function parseResource(file: string, mod: BwModule): SharedResource {
-  const ext = path.extname(file).slice(1)
-  const relToRes = path.relative(path.join(mod.path, 'Resources'), file)
-  const derived = relToRes.startsWith('..')
-    ? path.basename(file, '.' + ext)
-    : relToRes.replace(/\.[^.]+$/, '').split(path.sep).join('.')
+export function parseResourceText(relFile: string, xmlText: string, mod: BwModule): SharedResource {
+  const ext = extname(relFile).slice(1)
+  const modPrefix = mod.relPath === '.' ? '' : mod.relPath + '/'
+  const inMod = relFile.startsWith(modPrefix) ? relFile.slice(modPrefix.length) : relFile
+  const derived = inMod.startsWith('Resources/')
+    ? inMod.slice('Resources/'.length).replace(/\.[^.]+$/, '').split('/').join('.')
+    : basename(relFile, '.' + ext)
+
   const res: SharedResource = {
     id: derived,
-    name: path.basename(file, '.' + ext),
+    name: basename(relFile, '.' + ext),
     moduleId: mod.id,
-    file,
-    relFile: path.relative(mod.path, file),
+    file: relFile,
+    relFile,
     kind: ext,
     label: RESOURCE_LABELS[ext] || ext.replace(/Resource$/, '').replace(/([a-z])([A-Z])/g, '$1 $2'),
     details: {}
   }
   try {
-    const doc = parseXml(fs.readFileSync(file, 'utf8'))
+    const doc = parseXml(xmlText)
     const root = doc.documentElement
     if (root) {
       res.id = at(root, 'name') || res.id

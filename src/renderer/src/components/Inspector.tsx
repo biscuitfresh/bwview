@@ -7,7 +7,6 @@ import {
   Code2,
   Database,
   ExternalLink,
-  FolderOpen,
   GitBranch,
   Layers,
   Network,
@@ -118,9 +117,6 @@ export function Inspector() {
                 </button>
                 <button className="bw-btn-sm" onClick={() => openRawFile(proc.file, `${proc.name}.bwp`)}>
                   <Code2 size={13} /> XML
-                </button>
-                <button className="bw-btn-sm" onClick={() => window.bw.reveal(proc.file)} title="Reveal in file manager">
-                  <FolderOpen size={13} />
                 </button>
               </div>
             </div>
@@ -237,9 +233,6 @@ export function Inspector() {
               <div className="bw-insp-actions">
                 <button className="bw-btn-sm" onClick={() => openRawFile(r.file, r.name)}>
                   <Code2 size={13} /> XML
-                </button>
-                <button className="bw-btn-sm" onClick={() => window.bw.reveal(r.file)}>
-                  <FolderOpen size={13} /> Reveal
                 </button>
               </div>
             </div>

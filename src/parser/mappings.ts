@@ -1,4 +1,4 @@
-import type { MappingLine } from '../../shared/model'
+import type { MappingLine } from '../shared/model'
 import { parseXml, ln, kids, at } from './xml'
 
 // Turns an XSLT input-binding into a flat list of "target <- source" lines so users can

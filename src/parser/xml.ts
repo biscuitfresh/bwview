@@ -1,19 +1,29 @@
-import { DOMParser } from '@xmldom/xmldom'
-
-// Minimal namespace-agnostic DOM helpers. BW files use many different prefixes for the
-// same namespaces, so we match on localName only.
+// Minimal namespace-agnostic DOM helpers that work in BOTH the browser (native DOMParser)
+// and Node/Vitest (via globalThis.DOMParser or @xmldom/xmldom).
 
 export type El = Element
 
+let nodeParserCtor: (new (opts?: unknown) => DOMParser) | null = null
+
+export function setNodeDomParser(ctor: new (opts?: unknown) => DOMParser) {
+  nodeParserCtor = ctor
+}
+
 export function parseXml(text: string): Document {
-  const errors: string[] = []
-  const doc = new DOMParser({
-    onError: (level: string, msg: string) => {
-      if (level === 'fatalError') errors.push(msg)
-    }
-  } as any).parseFromString(text, 'text/xml')
-  if (errors.length && !doc.documentElement) throw new Error(errors.join('; '))
-  return doc as unknown as Document
+  if (nodeParserCtor) {
+    const errors: string[] = []
+    const doc = new nodeParserCtor({
+      onError: (level: string, msg: string) => {
+        if (level === 'fatalError') errors.push(msg)
+      }
+    }).parseFromString(text, 'text/xml')
+    if (errors.length && !doc.documentElement) throw new Error(errors.join('; '))
+    return doc
+  }
+  const doc = new DOMParser().parseFromString(text, 'text/xml')
+  const err = doc.getElementsByTagName('parsererror')[0]
+  if (err && !doc.documentElement) throw new Error(err.textContent || 'XML parse error')
+  return doc
 }
 
 export function ln(node: Node | null | undefined): string {

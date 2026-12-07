@@ -1,4 +1,4 @@
-import type { BwApi } from './index'
+import type { BwApi } from './webApi'
 
 declare global {
   interface Window {

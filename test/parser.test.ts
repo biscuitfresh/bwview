@@ -1,13 +1,36 @@
 import { describe, expect, it } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { WorkspaceLoader } from '../src/main/parser/workspace'
+import { DOMParser } from '@xmldom/xmldom'
+import { IGNORE_DIRS, isRelevantFile, parseWorkspaceFiles } from '../src/parser/workspace'
+import { setNodeDomParser } from '../src/parser/xml'
+
+setNodeDomParser(DOMParser as unknown as new (opts?: unknown) => globalThis.DOMParser)
+
+function loadDirFromDisk(root: string) {
+  const files = new Map<string, string>()
+  const walk = (dir: string, depth: number) => {
+    if (depth > 14) return
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, e.name)
+      if (e.isDirectory()) {
+        if (IGNORE_DIRS.has(e.name) || e.name.startsWith('.')) continue
+        walk(full, depth + 1)
+      } else {
+        const rel = path.relative(root, full).split(path.sep).join('/')
+        if (isRelevantFile(rel)) files.set(rel, fs.readFileSync(full, 'utf8'))
+      }
+    }
+  }
+  walk(root, 0)
+  return parseWorkspaceFiles(path.basename(root), files)
+}
 
 const REAL = '/tmp/bwref/bw-samples/TN2018/Apps'
 const SAMPLES = path.join(__dirname, '..', 'samples', 'workspace')
 
 describe.skipIf(!fs.existsSync(REAL))('real TIBCO samples', () => {
-  const ws = new WorkspaceLoader().load(REAL)
+  const ws = loadDirFromDisk(REAL)
 
   it('finds modules and dedupes .application copies', () => {
     const ids = ws.modules.map((m) => m.id).sort()
@@ -66,7 +89,7 @@ describe.skipIf(!fs.existsSync(REAL))('real TIBCO samples', () => {
 })
 
 describe.skipIf(!fs.existsSync(SAMPLES))('generated sample workspace', () => {
-  const ws = new WorkspaceLoader().load(SAMPLES)
+  const ws = loadDirFromDisk(SAMPLES)
 
   it('loads all modules without errors', () => {
     expect(ws.issues.filter((i) => i.severity === 'error')).toEqual([])

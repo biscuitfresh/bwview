@@ -10,7 +10,7 @@ import type {
   ProcessNode,
   ProcessProperty,
   StarterInfo
-} from '../../shared/model'
+} from '../shared/model'
 import { describeActivityType, looksLikeStarter } from './activityTypes'
 import { extractMappings } from './mappings'
 import { at, attrs, desc, firstDesc, kid, kids, ln, parseXml, text, type El } from './xml'
