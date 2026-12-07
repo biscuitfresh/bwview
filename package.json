@@ -14,10 +14,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "samples": "node samples/generate.mjs",
-    "dist": "electron-vite build && electron-builder --publish never",
-    "dist:linux": "electron-vite build && electron-builder --linux --publish never",
-    "dist:win": "electron-vite build && electron-builder --win --publish never",
-    "dist:mac": "electron-vite build && electron-builder --mac --publish never"
+    "dist": "electron-vite build && npx --yes electron-builder@26.18.0 --publish never",
+    "dist:linux": "electron-vite build && npx --yes electron-builder@26.18.0 --linux --publish never",
+    "dist:win": "electron-vite build && npx --yes electron-builder@26.18.0 --win --publish never",
+    "dist:mac": "electron-vite build && npx --yes electron-builder@26.18.0 --mac --publish never"
   },
   "build": {
     "appId": "dev.blake.bwview",
@@ -63,16 +63,18 @@
     }
   },
   "overrides": {
-    "tar": "^8.1.4",
-    "glob": "^15.0.2",
-    "minimatch": "^11.0.10"
+    "baseline-browser-mapping": "2.11.40",
+    "caniuse-lite": "1.0.30001828",
+    "electron-to-chromium": "1.5.495",
+    "@types/d3-selection": "3.0.13",
+    "undici": "7.30.2"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.12",
     "@xyflow/react": "^13.0.3",
     "chokidar": "^6.0.0",
     "elkjs": "^0.12.2",
-    "lucide-react": "^1.88.0",
+    "lucide-react": "1.81.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"
@@ -82,8 +84,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "electron": "^45.6.1",
-    "electron-builder": "^26.18.0",
+    "electron": "45.5.0",
     "electron-vite": "^6.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
