@@ -1,15 +1,15 @@
-name: Build Native Desktop (Wails)
+name: Build Zero-Dep Native Binaries
 
 on:
   push:
     branches:
-      - 'master'
+      - 'exp/zero-deps'
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Optional release tag (e.g. v0.2.0) to publish a GitHub Release'
+        description: 'Optional release tag (e.g. v0.3.0)'
         required: false
 
 permissions:
@@ -17,78 +17,34 @@ permissions:
 
 jobs:
   build:
-    name: Build Wails (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            platform: windows/amd64
-            ext: .exe
-          - os: ubuntu-latest
-            platform: linux/amd64
-            ext: ''
-          - os: macos-latest
-            platform: darwin/universal
-            ext: .app
-
+    name: Build Zero-Dep Go Binaries
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
 
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version: '1.24'
 
-      - name: Install Linux WebKitGTK deps
-        if: runner.os == 'Linux'
+      - name: Run Go tests
+        run: go test -v ./...
+
+      - name: Cross-compile Windows, Linux, and macOS binaries (0 external dependencies!)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
-
-      - name: Install frontend dependencies & test
-        run: npm ci && npm run typecheck && npm test
-
-      - name: Test Go scanner
-        run: go test ./internal/...
-
-      - name: Build frontend assets
-        run: npm run build
-
-      - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
-
-      - name: Build native binary
-        shell: bash
-        run: |
-          EXTRA=""
-          if [ "${{ runner.os }}" = "Linux" ]; then
-            EXTRA="-tags webkit2_41"
-          fi
-          wails build -clean -platform ${{ matrix.platform }} $EXTRA
           mkdir -p release-assets
-          if [ "${{ runner.os }}" = "Windows" ]; then
-            cp build/bin/bwview.exe release-assets/BW-View-win-amd64.exe
-          elif [ "${{ runner.os }}" = "Linux" ]; then
-            cp build/bin/bwview release-assets/BW-View-linux-amd64
-          elif [ "${{ runner.os }}" = "macOS" ]; then
-            cd build/bin && zip -r ../../release-assets/BW-View-mac-universal.zip "BW View.app"
-          fi
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags "-s -w -H windowsgui" -o release-assets/BW-View-win-amd64.exe .
+          CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go build -ldflags "-s -w" -o release-assets/BW-View-linux-amd64 .
+          CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -ldflags "-s -w" -o release-assets/BW-View-mac-arm64 .
+          CGO_ENABLED=0 GOOS=darwin  GOARCH=amd64 go build -ldflags "-s -w" -o release-assets/BW-View-mac-amd64 .
+          ls -lh release-assets/
 
-      - name: Upload native binary artifact
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: bwview-${{ matrix.os }}
+          name: bwview-zero-deps
           path: release-assets/*
-          if-no-files-found: error
 
   release:
     name: Publish GitHub Release
@@ -96,11 +52,11 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
     runs-on: ubuntu-latest
     steps:
-      - name: Download all artifacts
+      - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
+          name: bwview-zero-deps
           path: artifacts
-          merge-multiple: true
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
