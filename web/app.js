@@ -30,6 +30,9 @@ const state = {
   paletteQuery: '',
   xmlModal: null,
   theme: localStorage.getItem('bwview-theme') === 'light' ? 'light' : 'dark',
+  camera2d: { scale: null, tx: 0, ty: 0, userZoomed: false },
+  cameraGraph: { scale: null, tx: 0, ty: 0, userZoomed: false },
+  camera3d: { initialized: false },
   error: null
 }
 
@@ -458,7 +461,7 @@ function mountProcessView(stageEl, proc) {
     </div>
   </div>`
 
-  const vp = attachViewport(stageEl.querySelector('#p2d-stage'), stageEl.querySelector('#p2d-world'), laid.width, laid.height)
+  const vp = attachViewport(stageEl.querySelector('#p2d-stage'), stageEl.querySelector('#p2d-world'), laid.width, laid.height, state.camera2d)
   stageEl.querySelector('#p2d-fit').onclick = vp.fit
   stageEl.querySelector('#p2d-trace').onclick = () => { state.traceMode = !state.traceMode; render() }
   stageEl.querySelectorAll('[data-dir]').forEach((b) => { b.onclick = () => { state.direction = b.dataset.dir; render() } })
@@ -466,7 +469,14 @@ function mountProcessView(stageEl, proc) {
     const drill = e.target.closest('[data-open-proc]')
     if (drill) { navigate({ view: 'process', id: drill.dataset.openProc }); return }
     const card = e.target.closest('[data-node]')
-    if (card) { state.selection = { kind: 'node', processId: proc.id, nodeId: card.dataset.node }; state.inspTab = 'details'; render() }
+    if (card) {
+      state.selection = { kind: 'node', processId: proc.id, nodeId: card.dataset.node }
+      state.inspTab = 'details'
+      updateInspectorOnly()
+      // Update selection highlight in place without resetting pan/zoom
+      stageEl.querySelectorAll('.bw-card-node.is-selected').forEach((el) => el.classList.remove('is-selected'))
+      card.classList.add('is-selected')
+    }
   })
   stageEl.querySelector('#p2d-world').addEventListener('dblclick', (e) => {
     const card = e.target.closest('[data-dbl-proc]')
@@ -534,7 +544,7 @@ function mountGraphView(stageEl) {
     </div>
   </div>`
 
-  const vp = attachViewport(stageEl.querySelector('#g2d-stage'), stageEl.querySelector('#g2d-world'), laid.width, laid.height)
+  const vp = attachViewport(stageEl.querySelector('#g2d-stage'), stageEl.querySelector('#g2d-world'), laid.width, laid.height, state.cameraGraph)
   stageEl.querySelector('#g2d-fit').onclick = vp.fit
   stageEl.querySelector('#g2d-grp').onclick = () => { state.groupByModule = !state.groupByModule; render() }
   stageEl.querySelector('#g2d-mod').onchange = (e) => { state.moduleFilter = e.target.value || null; render() }
@@ -570,6 +580,17 @@ function renderPalette() {
   </div>`
 }
 
+function updateInspectorOnly() {
+  const existing = document.querySelector('.bw-inspector')
+  const main = document.querySelector('.bw-main')
+  if (!main || !state.inspectorOpen) return
+  const tmp = document.createElement('div')
+  tmp.innerHTML = renderInspector()
+  const next = tmp.firstElementChild
+  if (existing && next) existing.replaceWith(next)
+  else if (next) main.appendChild(next)
+}
+
 function render() {
   if (cleanupStage) { cleanupStage(); cleanupStage = null }
   const root = document.getElementById('root')
@@ -601,7 +622,8 @@ function render() {
         idx: state.idx,
         focusId: state.route.id,
         selectedNodeId: selNodeId,
-        onSelectNode: (pid, nid) => { state.selection = { kind: 'node', processId: pid, nodeId: nid }; state.inspTab = 'details'; render() },
+        camera: state.camera3d,
+        onSelectNode: (pid, nid) => { state.selection = { kind: 'node', processId: pid, nodeId: nid }; state.inspTab = 'details'; updateInspectorOnly() },
         onNavigate: navigate
       })
     }
@@ -649,15 +671,20 @@ document.addEventListener('click', (e) => {
   const stab = e.target.closest('[data-stab]')
   if (stab) { state.sidebarTab = stab.dataset.stab; render(); return }
   const itab = e.target.closest('[data-itab]')
-  if (itab) { state.inspTab = itab.dataset.itab; render(); return }
+  if (itab) { state.inspTab = itab.dataset.itab; updateInspectorOnly(); return }
   const openP = e.target.closest('[data-open-proc]')
-  if (openP) { navigate({ view: 'process', id: openP.dataset.openProc }); return }
+  if (openP) {
+    // Stay in 3D Stack when clicking a process in the sidebar/inspector while already in 3D Stack
+    const keep3d = state.route.view === 'stack3d' && !openP.closest('.bw-insp-actions')
+    navigate({ view: keep3d ? 'stack3d' : 'process', id: openP.dataset.openProc })
+    return
+  }
   const open3 = e.target.closest('[data-open-3d]')
-  if (open3) { navigate({ view: 'stack3d', id: open3.dataset.open3d }); return }
+  if (open3) { navigate({ view: 'stack3d', id: open3.getAttribute('data-open-3d') }); return }
   const selP = e.target.closest('[data-sel-proc]')
-  if (selP) { state.selection = { kind: 'process', id: selP.dataset.selProc }; render(); return }
+  if (selP) { state.selection = { kind: 'process', id: selP.dataset.selProc }; updateInspectorOnly(); return }
   const selR = e.target.closest('[data-sel-res]')
-  if (selR) { state.selection = { kind: 'resource', id: selR.dataset.selRes }; render(); return }
+  if (selR) { state.selection = { kind: 'resource', id: selR.dataset.selRes }; updateInspectorOnly(); return }
   const vx = e.target.closest('[data-view-xml]')
   if (vx) { state.xmlModal = { title: vx.dataset.xmlTitle, content: state.rawFiles.get(vx.dataset.viewXml) || '' }; render(); return }
   const rev = e.target.closest('[data-reveal]')

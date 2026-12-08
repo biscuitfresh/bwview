@@ -1,21 +1,34 @@
 // Zero-dependency interactive pan/zoom/fit viewport for 2D Process & Dependency graphs.
+// Preserves user zoom level across process switches and only auto-fits on first load or explicit Fit click.
 
-export function attachViewport(stageEl, worldEl, contentW, contentH) {
-  let tx = 0, ty = 0, scale = 1
+export function attachViewport(stageEl, worldEl, contentW, contentH, cameraState = null) {
+  let tx = 0, ty = 0, scale = cameraState?.scale || 1
   let drag = null
 
   const apply = () => {
     worldEl.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`
+    if (cameraState) {
+      cameraState.scale = scale
+      cameraState.tx = tx
+      cameraState.ty = ty
+    }
+  }
+
+  const centerAtScale = (s) => {
+    const r = stageEl.getBoundingClientRect()
+    if (!r.width || !r.height) return
+    scale = s
+    tx = Math.round((r.width - contentW * scale) / 2)
+    ty = Math.round((r.height - contentH * scale) / 2)
+    apply()
   }
 
   const fit = () => {
     const r = stageEl.getBoundingClientRect()
     if (!r.width || !r.height) return
     const pad = 64
-    scale = Math.max(0.25, Math.min(1.08, Math.min((r.width - pad * 2) / contentW, (r.height - pad * 2) / contentH)))
-    tx = Math.round((r.width - contentW * scale) / 2)
-    ty = Math.round((r.height - contentH * scale) / 2)
-    apply()
+    const s = Math.max(0.25, Math.min(1.08, Math.min((r.width - pad * 2) / contentW, (r.height - pad * 2) / contentH)))
+    centerAtScale(s)
   }
 
   const onDown = (e) => {
@@ -51,8 +64,25 @@ export function attachViewport(stageEl, worldEl, contentW, contentH) {
   stageEl.addEventListener('pointerup', onUp)
   stageEl.addEventListener('wheel', onWheel, { passive: false })
 
-  requestAnimationFrame(fit)
-  return { fit, zoomIn: () => { scale = Math.min(2.2, scale * 1.2); apply() }, zoomOut: () => { scale = Math.max(0.18, scale * 0.83); apply() } }
+  requestAnimationFrame(() => {
+    if (cameraState && cameraState.userZoomed && cameraState.scale) {
+      centerAtScale(cameraState.scale)
+    } else {
+      fit()
+    }
+  })
+
+  const markZoomed = () => { if (cameraState) cameraState.userZoomed = true }
+  stageEl.addEventListener('wheel', markZoomed, { passive: true })
+
+  return {
+    fit: () => {
+      if (cameraState) cameraState.userZoomed = false
+      fit()
+    },
+    zoomIn: () => { markZoomed(); scale = Math.min(2.2, scale * 1.2); apply() },
+    zoomOut: () => { markZoomed(); scale = Math.max(0.18, scale * 0.83); apply() }
+  }
 }
 
 export function edgePath(s, t, dir = 'RIGHT') {
