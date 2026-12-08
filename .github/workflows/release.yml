@@ -3,7 +3,7 @@ name: Build Zero-Dep Native Binaries
 on:
   push:
     branches:
-      - 'exp/zero-deps'
+      - 'master'
     tags:
       - 'v*'
   workflow_dispatch:
